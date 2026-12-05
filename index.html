@@ -597,7 +597,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.27.0 (طريقة تحميل التطبيق لكل سيرفر)';
+const APP_VERSION='1.27.1 (طريقة تحميل نيو)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -2075,8 +2075,24 @@ tinyurl.com/vumx4
 ثبّت تطبيق *VAR Player Unlock* 👇
 https://apps.apple.com/app/id6477530321
 بعد التثبيت افتحه، بتطلع لك أيقونات، اختر *Codes*، يطلب منك رقم: اكتب *7*، وبعدها ادخل بيانات اشتراكك.`;
-// لو انحفظت (حتى لو فاضية) ناخذ المحفوظ، وإلا فولتشر لها رسالة جاهزة
-const srvInstall=s=>typeof s?.install==='string'?s.install.trim():/فولتشر|vulture/i.test(s?.name||'')?VULTURE_INSTALL:'';
+const NEO_INSTALL=`📲 *طريقة تحميل تطبيق نيو (NEO 4K):*
+
+✅ *أندرويد (شاشات أندرويد – بوكسات – فاير ستك – جوالات):*
+حمّل تطبيق *Downloader* من متجر قوقل، افتحه واضغط *سماح*. في المستطيل الطويل اللي في النص اكتب الكود *1842729* واضغط *Go*، بيحوّلك على تحميل تطبيق *Neo4K Pro* وثبّته.
+*أو عبر الرابط المباشر* 👇
+http://aftv.news/1842729
+
+لو تبي نسخة ثانية من التطبيق، نفس الطريقة بس غيّر الكود:
+• Neo4K Plus: *8117073*
+• Neo4K Prime: *3074350*
+
+✅ *أجهزة أبل (أبل TV – آيفون – آيباد):*
+ثبّت تطبيق *VAR Player Unlock* 👇
+https://apps.apple.com/app/id6477530321
+افتحه واختر *List*، بتطلع لك قائمة السيرفرات. اكتب في البحث *4k* واختر *4K NEO*، وبعدها ادخل بيانات اشتراكك.`;
+// لو انحفظت (حتى لو فاضية) ناخذ المحفوظ، وإلا فولتشر ونيو لهم رسالة جاهزة
+const INSTALL_DEFAULTS=[[/فولتشر|vulture/i,VULTURE_INSTALL],[/نيو|neo/i,NEO_INSTALL]];
+const srvInstall=s=>typeof s?.install==='string'?s.install.trim():(INSTALL_DEFAULTS.find(([re])=>re.test(s?.name||''))||[])[1]||'';
 let trInst=lsGet('tvdash.trialInst')!=='0';
 const srvFeatures=s=>Array.isArray(s?.features)&&s.features.length?s.features:FEAT_SUGGEST;
 function srvDevices(s){
