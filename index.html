@@ -597,7 +597,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.27.2 (طريقة تحميل أروما)';
+const APP_VERSION='1.28.0 (رسائل التجربة بالإنجليزي + تجربة من برا اللوحة)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -1462,6 +1462,7 @@ document.addEventListener('click',e=>{
     case 'cpServer':cp.server=t.dataset.v;campSave();renderCamp(true);break;
     case 'trCreate':trCreate();break;
     case 'trStyle':trStyle=t.dataset.v;lsSet('tvdash.trialStyle',trStyle);renderTrialTab();break;
+    case 'trLang':ftRead();trLang=t.dataset.v==='en'?'en':'ar';lsSet('tvdash.trialLang',trLang);renderTrialTab();break;
     case 'ftSrv':ftRead();if(ftEdit&&t.dataset.v!==ftSrv){ftEdit=false;ftDraft=null;}ftSrv=t.dataset.v;renderFeatures();break;
     case 'ftEdit':ftStartEdit();break;
     case 'ftCancel':ftEdit=false;ftDraft=null;renderFeatures();break;
@@ -1525,6 +1526,7 @@ document.addEventListener('input',e=>{
   if(e.target.closest&&e.target.closest('#srvList .srv')&&['creditCost','bPaid','bCr'].includes(e.target.dataset.f)||e.target.closest?.('#srvList .srv')&&e.target.dataset.k==='cr'){srvCostInput(e.target);}
   if(['cp_offer','cp_deadline','cp_noname','cp_text','cp_paste','cp_test','cp_rot'].includes(e.target.id)){campInput(e.target);return}
   if(e.target.id==='ct_q'){renderContactsList();return}
+  if(e.target.id&&e.target.id.startsWith('mt_')){mtInput(e.target);return}
   if(['of_price','of_pct','of_months'].includes(e.target.id)){cp.of[{of_price:'price',of_pct:'pct',of_months:'months'}[e.target.id]]=e.target.value;clearTimeout(cpInT);cpInT=setTimeout(()=>{campSave();renderCamp();},250);return}
   if(e.target.id==='ct_paste'){renderContacts();return}
   if(e.target.id==='pla_amt'&&plaState[openId]){plaState[openId].amt=e.target.value;plaState[openId].amtTouched=true;return}
@@ -2049,8 +2051,10 @@ async function loadTrials(){
   if(tab==='trial')renderTrials();
 }
 const hoursAr=n=>n==1?'ساعة':n==2?'ساعتين':n<=10?`${n} ساعات`:`${n} ساعة`;
-function trialDur(t){const m=String(t.package_name||'').match(/(\d+)\s*HOUR/i);if(m)return hoursAr(Number(m[1]));
-  if(t.expires_at&&t.created_at){const hh=Math.round((new Date(t.expires_at)-new Date(t.created_at))/3600000);if(hh>0&&hh<72)return hoursAr(hh);}return '';}
+const hoursEn=n=>n==1?'1 hour':`${n} hours`;
+function trialHours(t){const m=String(t.package_name||'').match(/(\d+)\s*HOUR/i);if(m)return Number(m[1]);if(Number(t.hours)>0)return Number(t.hours);
+  if(t.expires_at&&t.created_at){const hh=Math.round((new Date(t.expires_at)-new Date(t.created_at))/3600000);if(hh>0&&hh<72)return hh;}return 0;}
+function trialDur(t){const h=trialHours(t);return h?hoursAr(h):'';}
 const timeAr=ts=>new Date(ts).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit'});
 let trM3u=(()=>{try{return localStorage.getItem('tvdash.trialM3u')==='1'}catch(e){return false}})();
 function m3uUrl(t){const h=String(t.host||'').trim().replace(/\/+$/,'');if(!h||!t.username)return '';
@@ -2060,8 +2064,8 @@ const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=
 const TR_STYLES=[{id:'hype',label:'🔥 حماسي'},{id:'formal',label:'🎩 رسمي'},{id:'neat',label:'📋 مرتب'}];
 let trStyle=TR_STYLES.some(x=>x.id===lsGet('tvdash.trialStyle'))?lsGet('tvdash.trialStyle'):'neat';
 let trFeat=lsGet('tvdash.trialFeat')!=='0',ftPrice=lsGet('tvdash.ftPrice')!=='0';
-const DEVICES=[{id:'smart',emo:'📺',label:'شاشات سمارت (سامسونج و LG)'},{id:'androidtv',emo:'📦',label:'أندرويد TV والبوكسات'},{id:'firestick',emo:'🔥',label:'فاير ستك'},
-  {id:'appletv',emo:'🍎',label:'أبل TV'},{id:'iphone',emo:'📱',label:'آيفون وآيباد'},{id:'android',emo:'🤖',label:'جوالات أندرويد'},{id:'pc',emo:'💻',label:'الكمبيوتر واللابتوب'},{id:'mag',emo:'📡',label:'أجهزة MAG'}];
+const DEVICES=[{id:'smart',emo:'📺',label:'شاشات سمارت (سامسونج و LG)',en:'Smart TVs (Samsung & LG)'},{id:'androidtv',emo:'📦',label:'أندرويد TV والبوكسات',en:'Android TV & boxes'},{id:'firestick',emo:'🔥',label:'فاير ستك',en:'Firestick'},
+  {id:'appletv',emo:'🍎',label:'أبل TV',en:'Apple TV'},{id:'iphone',emo:'📱',label:'آيفون وآيباد',en:'iPhone & iPad'},{id:'android',emo:'🤖',label:'جوالات أندرويد',en:'Android phones'},{id:'pc',emo:'💻',label:'الكمبيوتر واللابتوب',en:'PC & laptop'},{id:'mag',emo:'📡',label:'أجهزة MAG',en:'MAG devices'}];
 const DEV_DEFAULT=['smart','androidtv','firestick','appletv','iphone','android','pc'];
 const FEAT_SUGGEST=['قنوات عربية وعالمية بجودة FHD و 4K','كل المباريات والدوريات مباشرة','أفلام ومسلسلات محدّثة باستمرار','قسم خاص للأطفال','بث ثابت بدون تقطيع','تفعيل خلال دقائق ودعم فني سريع'];
 const VULTURE_INSTALL=`📲 *طريقة تحميل تطبيق فولتشر مكس (VULTURE MIX):*
@@ -2096,6 +2100,48 @@ const AROMA_INSTALL=`📲 *طريقة تحميل تطبيق أروما (Aroma 4K
 ثبّت تطبيق *VAR Player Unlock* 👇
 https://apps.apple.com/app/id6477530321
 افتحه واختر *List*، بتطلع لك قائمة السيرفرات. اكتب في البحث *aroma* واختر *Aroma 4K*، وبعدها ادخل بيانات اشتراكك.`;
+/* English versions */
+const APPLE_EN=(how)=>`✅ *Apple devices (Apple TV – iPhone – iPad):*
+Install *VAR Player Unlock* 👇
+https://apps.apple.com/app/id6477530321
+${how}`;
+const VULTURE_INSTALL_EN=`📲 *How to install the VULTURE MIX app:*
+
+✅ *Android (Android TV – boxes – Firestick – phones):*
+Install *Downloader* (Play Store, or Amazon Appstore on Firestick), open it and tap *Allow*. In the long box in the middle, type *7756658* and press *Go*. It will download the app, then install it.
+*Or use the direct Android link* 👇
+tinyurl.com/vumx4
+
+`+APPLE_EN('Open it, you will see some icons: choose *Codes*, enter *7* when asked, then log in with your subscription details.');
+const NEO_INSTALL_EN=`📲 *How to install the NEO 4K app:*
+
+✅ *Android (Android TV – boxes – Firestick – phones):*
+Install *Downloader* (Play Store, or Amazon Appstore on Firestick), open it and tap *Allow*. In the long box in the middle, type the code *1842729* and press *Go*. It will download the *Neo4K Pro* app, then install it.
+*Or use the direct link* 👇
+http://aftv.news/1842729
+
+Want another version of the app? Same steps, just change the code:
+• Neo4K Plus: *8117073*
+• Neo4K Prime: *3074350*
+
+`+APPLE_EN('Open it and tap *List* to see the servers. Search for *4k*, choose *4K NEO*, then log in with your subscription details.');
+const AROMA_INSTALL_EN=`📲 *How to install the Aroma 4K app:*
+
+`+APPLE_EN('Open it and tap *List* to see the servers. Search for *aroma*, choose *Aroma 4K*, then log in with your subscription details.');
+const SRV_DEFAULTS=[{re:/فولتشر|vulture/i,en:'VULTURE MIX',inst:VULTURE_INSTALL_EN},{re:/نيو|neo/i,en:'NEO 4K',inst:NEO_INSTALL_EN},{re:/أروما|اروما|aroma/i,en:'Aroma 4K',inst:AROMA_INSTALL_EN}];
+const srvDef=s=>SRV_DEFAULTS.find(d=>d.re.test(s?.name||''))||{};
+const srvNameEn=s=>String(s?.nameEn||'').trim()||srvDef(s).en||s?.name||'';
+const srvInstallEn=s=>typeof s?.installEn==='string'?s.installEn.trim():srvDef(s).inst||'';
+const FEAT_SUGGEST_EN=['Arabic & international channels in FHD and 4K','All the matches and leagues live','Movies & series, updated constantly','Kids section','Stable streaming with no buffering','Activation within minutes & fast support'];
+const srvFeaturesEn=s=>Array.isArray(s?.featuresEn)&&s.featuresEn.length?s.featuresEn:FEAT_SUGGEST_EN;
+const PKG_EN={'1m':'1 month','3m':'3 months','6m':'6 months','12m':'1 year','15m':'1 year + 3 months','24m':'2 years'};
+const curEn=()=>{const c=settings.currency||'';return /ريال|ر\.?س/.test(c)?'SAR':c};
+function supportBlockEn(){const l=(settings.supportNumbers||[]).filter(n=>n.phone);if(!l.length)return '';
+  return '📞 Support (WhatsApp):\n'+l.map((n,i)=>`• ${i?'Backup':'Support'}: wa.me/${n.phone}`).join('\n');}
+let trLang=lsGet('tvdash.trialLang')==='en'?'en':'ar';
+const isEn=()=>trLang==='en';
+const supBlk=()=>isEn()?supportBlockEn():supportBlock();
+const sNm=s=>isEn()?srvNameEn(s):s.name;
 // لو انحفظت (حتى لو فاضية) ناخذ المحفوظ، وإلا فولتشر ونيو وأروما لهم رسالة جاهزة
 const INSTALL_DEFAULTS=[[/فولتشر|vulture/i,VULTURE_INSTALL],[/نيو|neo/i,NEO_INSTALL],[/أروما|اروما|aroma/i,AROMA_INSTALL]];
 const srvInstall=s=>typeof s?.install==='string'?s.install.trim():(INSTALL_DEFAULTS.find(([re])=>re.test(s?.name||''))||[])[1]||'';
@@ -2103,65 +2149,143 @@ let trInst=lsGet('tvdash.trialInst')!=='0';
 const srvFeatures=s=>Array.isArray(s?.features)&&s.features.length?s.features:FEAT_SUGGEST;
 function srvDevices(s){
   const ids=Array.isArray(s?.devices)?s.devices:DEV_DEFAULT;
-  const more=String(s?.devicesMore||'').split(/[،,\n]/).map(x=>x.trim()).filter(Boolean).map(label=>({emo:'▫️',label}));
+  const more=String(s?.devicesMore||'').split(/[،,\n]/).map(x=>x.trim()).filter(Boolean).map(label=>({emo:'▫️',label,en:label}));
   return [...DEVICES.filter(d=>ids.includes(d.id)),...more];
 }
+const instL=s=>isEn()?srvInstallEn(s):srvInstall(s);
 const tidyMsg=l=>l.join('\n').replace(/\n{3,}/g,'\n\n').trim();
 function featBlock(s,st){
-  const f=srvFeatures(s),d=srvDevices(s);
-  if(st==='hype')return [f.length?`*وش يميز ${s.name}؟* 🤩`:'',...f.map(x=>`⚡ ${x}`),d.length?`\n📲 *يشتغل على:* ${d.map(x=>x.label).join(' • ')}`:''].filter(Boolean).join('\n');
+  const en=isEn(),f=en?srvFeaturesEn(s):srvFeatures(s),d=srvDevices(s).map(x=>({...x,label:en?x.en:x.label})),nm=sNm(s);
+  if(en){
+    if(st==='hype')return [f.length?`*Why ${nm}?* 🤩`:'',...f.map(x=>`⚡ ${x}`),d.length?`\n📲 *Works on:* ${d.map(x=>x.label).join(' • ')}`:''].filter(Boolean).join('\n');
+    if(st==='formal')return [f.length?'Subscription features:':'',...f.map(x=>`• ${x}`),d.length?`\nSupported devices: ${d.map(x=>x.label).join(', ')}.`:''].filter(Boolean).join('\n');
+    return [f.length?'✨ *Features:*':'',...f.map(x=>`✅ ${x}`),d.length?'\n📲 *Works on:*':'',...d.map(x=>`${x.emo} ${x.label}`)].filter(Boolean).join('\n');
+  }
+  if(st==='hype')return [f.length?`*وش يميز ${nm}؟* 🤩`:'',...f.map(x=>`⚡ ${x}`),d.length?`\n📲 *يشتغل على:* ${d.map(x=>x.label).join(' • ')}`:''].filter(Boolean).join('\n');
   if(st==='formal')return [f.length?'مميزات الاشتراك:':'',...f.map(x=>`• ${x}`),d.length?`\nالأجهزة المدعومة: ${d.map(x=>x.label).join('، ')}.`:''].filter(Boolean).join('\n');
   return [f.length?'✨ *المميزات:*':'',...f.map(x=>`✅ ${x}`),d.length?'\n📲 *يشتغل على:*':'',...d.map(x=>`${x.emo} ${x.label}`)].filter(Boolean).join('\n');
 }
 function featuresMsg(sid){
-  const s=serverOf(sid),cur=settings.currency||'',store=settings.store||DEFAULTS.store,yr=priceOf('12m',sid);
+  const s=serverOf(sid),en=isEn(),cur=en?curEn():settings.currency||'',store=settings.store||DEFAULTS.store,yr=priceOf('12m',sid),nm=sNm(s);
   const pr=ftPrice?PKGS.filter(p=>p.id!=='trial'&&priceOf(p.id,sid)>0):[];
-  const fb=featBlock(s,trStyle),pl=pre=>pr.map(p=>`${pre}${p.label}: ${priceOf(p.id,sid)} ${cur}`.trimEnd());
+  const lb=p=>en?PKG_EN[p.id]||p.label:p.label;
+  const fb=featBlock(s,trStyle),pl=pre=>pr.map(p=>`${pre}${lb(p)}: ${priceOf(p.id,sid)} ${cur}`.trimEnd());
+  if(en){
+    if(trStyle==='hype'){const oth=pr.filter(p=>p.id!=='12m');
+      return tidyMsg([`🔥 *${nm}: all your entertainment in one place!* 🔥`,'',fb,'',
+        ftPrice&&yr?`💰 *Just ${yr} ${cur} for a whole year!* 🤑`.replace('  ',' '):'',oth.length?`Also: ${oth.map(p=>`${lb(p)} ${priceOf(p.id,sid)}`).join(' · ')}`:'','',
+        'Try it *free* now and see the difference yourself 😍','Ask for your free trial and we will set it up within minutes ⚡','',supBlk()]);}
+    if(trStyle==='formal')return tidyMsg(['Hello,',`We are pleased to introduce the ${nm} subscription:`,'',fb,'',
+      pr.length?'Prices:':'',...pl('• '),'','Feel free to contact us with any questions, or to request a free trial before subscribing.','',supBlk()]);
+    return tidyMsg([`📺 *${nm} subscription*`,'',fb,'',pr.length?'💰 *Prices:*':'',...pl('• '),'','🎁 Want to try before you buy? Ask for your free trial now','',supBlk()]);
+  }
   if(trStyle==='hype'){const oth=pr.filter(p=>p.id!=='12m');
-    return tidyMsg([`🔥 *اشتراك ${s.name}… المتعة كلها في مكان واحد!* 🔥`,'',fb,'',
+    return tidyMsg([`🔥 *اشتراك ${nm}… المتعة كلها في مكان واحد!* 🔥`,'',fb,'',
       ftPrice&&yr?`💰 *السنة بـ ${yr} ${cur} بس!* 🤑`.replace('  ',' '):'',oth.length?`وعندنا: ${oth.map(p=>`${p.label} ${priceOf(p.id,sid)}`).join(' · ')}`:'','',
-      'جرّبه الحين *ببلاش* وشوف الفرق بنفسك 😍','اطلب تجربتك المجانية ونجهزها لك خلال دقائق ⚡','',supportBlock()]);}
-  if(trStyle==='formal')return tidyMsg(['السلام عليكم ورحمة الله،',`يسعدنا في ${store} تعريفكم بخدمة اشتراك ${s.name}:`,'',fb,'',
-    pr.length?'الأسعار:':'',...pl('• '),'','يسعدنا تواصلكم للاستفسار أو لطلب تجربة مجانية قبل الاشتراك.','',supportBlock()]);
-  return tidyMsg([`📺 *اشتراك ${s.name}*`,'',fb,'',pr.length?'💰 *الأسعار:*':'',...pl('• '),'','🎁 تقدر تجرّب قبل ما تشترك: اطلب تجربتك المجانية الحين','',supportBlock()]);
+      'جرّبه الحين *ببلاش* وشوف الفرق بنفسك 😍','اطلب تجربتك المجانية ونجهزها لك خلال دقائق ⚡','',supBlk()]);}
+  if(trStyle==='formal')return tidyMsg(['السلام عليكم ورحمة الله،',`يسعدنا في ${store} تعريفكم بخدمة اشتراك ${nm}:`,'',fb,'',
+    pr.length?'الأسعار:':'',...pl('• '),'','يسعدنا تواصلكم للاستفسار أو لطلب تجربة مجانية قبل الاشتراك.','',supBlk()]);
+  return tidyMsg([`📺 *اشتراك ${nm}*`,'',fb,'',pr.length?'💰 *الأسعار:*':'',...pl('• '),'','🎁 تقدر تجرّب قبل ما تشترك: اطلب تجربتك المجانية الحين','',supBlk()]);
 }
 function trialMsg(t){
-  const s=serverOf(t.panel_id),sn=serverName(t.panel_id),dur=trialDur(t),live=t.expires_at&&new Date(t.expires_at)>Date.now(),until=live?timeAr(t.expires_at):'';
-  const m3u=trM3u?m3uUrl(t):'',feat=trFeat?featBlock(s,trStyle):'',inst=trInst?srvInstall(s):'';
+  const s=serverOf(t.panel_id),sn=sNm(s),h=trialHours(t),live=t.expires_at&&new Date(t.expires_at)>Date.now(),until=live?timeAr(t.expires_at):'';
+  const m3u=trM3u?m3uUrl(t):'',feat=trFeat?featBlock(s,trStyle):'',inst=trInst?instL(s):'';
+  if(isEn()){const dur=h?hoursEn(h):'',nm=t.name||'there';
+    if(trStyle==='hype')return tidyMsg([`🔥 *Hey ${nm}! Your free trial on ${sn} is ready* 🔥`,dur?`⏱️ You've got *${dur}* to enjoy it`:'','',
+      `👤 *Username:* ${t.username}`,`🔑 *Password:* ${t.password}`,t.host?`🌐 *Server URL:* ${t.host}`:'',m3u?`📺 *M3U link:* ${m3u}`:'','',inst,'',feat,'',
+      'Enjoy it 😍 If you like it, we will activate your full subscription on the same device within minutes ⚡','',supBlk()]);
+    if(trStyle==='formal')return tidyMsg([t.name?`Hello ${t.name},`:'Hello,',`Thank you for your interest in our service. Your free trial on ${sn} is now active.`,'',
+      dur?`Trial length: ${dur}`:'',`Username: ${t.username}`,`Password: ${t.password}`,t.host?`Server URL: ${t.host}`:'',m3u?`M3U link: ${m3u}`:'','',inst,'',feat,'',
+      'We would love to hear your feedback. If you decide to subscribe, we can activate it on the same device within minutes.','',supBlk()]);
+    return tidyMsg([`Hi ${nm} 👋`,`Here is your free trial on ${sn} 🎉`,dur?`⏱️ Trial length: ${dur}`:'','',
+      `👤 Username: ${t.username}`,`🔑 Password: ${t.password}`,t.host?`🌐 Server URL: ${t.host}`:'',m3u?`📺 M3U link: ${m3u}`:'','',inst,'',feat,'',
+      'Try it and let us know what you think. If you like it, we will activate your subscription on the same device within minutes 🤍','',supBlk()]);
+  }
+  const dur=h?hoursAr(h):'';
   if(trStyle==='hype')return tidyMsg([`🔥 *هلا ${t.name||'والله'}! تجربتك على ${sn} جاهزة* 🔥`,dur?`⏱️ عندك *${dur}* تستمتع فيها${until?` (لين الساعة ${until})`:''}`:'','',
     `👤 *اليوزر:* ${t.username}`,`🔑 *الباس:* ${t.password}`,t.host?`🌐 *الرابط:* ${t.host}`:'',m3u?`📺 *رابط M3U:* ${m3u}`:'','',inst,'',feat,'',
-    'جرّب وانبسط 😍 ولو عجبك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق ⚡','',supportBlock()]);
+    'جرّب وانبسط 😍 ولو عجبك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق ⚡','',supBlk()]);
   if(trStyle==='formal')return tidyMsg([t.name?`السلام عليكم ${t.name}،`:'السلام عليكم ورحمة الله،',`نشكر اهتمامك بخدمات ${settings.store||DEFAULTS.store}، وتم تفعيل تجربتك المجانية على ${sn}.`,'',
     dur?`مدة التجربة: ${dur}${until?` (تنتهي الساعة ${until})`:''}`:'',`اسم المستخدم: ${t.username}`,`كلمة المرور: ${t.password}`,t.host?`رابط السيرفر: ${t.host}`:'',m3u?`رابط M3U: ${m3u}`:'','',inst,'',feat,'',
-    'يسعدنا سماع رأيك بعد التجربة، وفي حال رغبتك بالاشتراك يتم التفعيل على نفس الجهاز خلال دقائق.','',supportBlock()]);
+    'يسعدنا سماع رأيك بعد التجربة، وفي حال رغبتك بالاشتراك يتم التفعيل على نفس الجهاز خلال دقائق.','',supBlk()]);
   return tidyMsg([`هلا ${t.name||'والله'} 👋`,`هذي تجربتك المجانية على ${sn} 🎉`,dur?`⏱️ مدة التجربة: ${dur}${until?` (لين الساعة ${until})`:''}`:'','',
     `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'',m3u?`📺 رابط M3U: ${m3u}`:'','',inst,'',feat,'',
-    'جرّب وقول لنا رأيك، ولو عجبتك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق 🤍','',supportBlock()]);
+    'جرّب وقول لنا رأيك، ولو عجبتك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق 🤍','',supBlk()]);
+}
+// رسالة الاطمئنان وقت التجربة
+function trialCheckMsg(t){
+  if(isEn())return tidyMsg([`Hi ${t.name||'there'} 👋`,'Just checking in, is everything working fine with your trial? 👌',
+    "If any channel isn't working or you notice any buffering, just tell me and I will sort it out right away.",'','Need help with the setup? Tell me your device and I will guide you step by step 🤍']);
+  if(trStyle==='formal')return tidyMsg([t.name?`مرحباً ${t.name}،`:'مرحباً،','نود الاطمئنان على تجربتك، هل الخدمة تعمل لديك بشكل ممتاز؟',
+    'في حال واجهتك أي ملاحظة في قناة أو في جودة البث، يسعدنا إبلاغنا لحلها فوراً.']);
+  return tidyMsg([`هلا ${t.name||'والله'} 👋`,'حبيت أطمّن عليك، كل شي شغال معك تمام في التجربة؟ 👌',
+    'لو فيه قناة ما اشتغلت أو لاحظت تقطيع، قول لي وأحلها لك على طول 🤍','','تحتاج مساعدة في التشغيل؟ قول لي وش جهازك وأمشي معك خطوة بخطوة.']);
 }
 /* تبويب التجارب: الأسلوب فوق، بعدها التجربة، بعدها المميزات */
 function renderTrialTab(){
   const v=$('#viewTrial');if(!v)return;
-  if(!$('#trStyleBox')||!v.contains($('#trStyleBox')))v.innerHTML='<div id="trStyleBox"></div><div id="trBox" class="group"></div><div id="ftBox" class="group"></div>';
-  $('#trStyleBox').innerHTML=`<div class="field"><label>أسلوب الرسائل</label><div class="chips wrap">${TR_STYLES.map(x=>`<button class="chip" type="button" data-act="trStyle" data-v="${x.id}" aria-pressed="${trStyle===x.id}">${x.label}</button>`).join('')}</div>
-    <span class="hint">ينطبق على رسالة التجربة ورسالة المميزات.</span></div>`;
-  renderTrials();renderFeatures();
+  if(!$('#trStyleBox')||!v.contains($('#trStyleBox')))v.innerHTML='<div id="trStyleBox"></div><div id="trBox" class="group"></div><div id="mtBox" class="group"></div><div id="ftBox" class="group"></div>';
+  $('#trStyleBox').innerHTML=`<div class="grid2"><div class="field"><label>لغة الرسائل</label><div class="chips wrap">${[['ar','🇸🇦 عربي'],['en','🇬🇧 English']].map(([k,l])=>`<button class="chip" type="button" data-act="trLang" data-v="${k}" aria-pressed="${trLang===k}">${l}</button>`).join('')}</div></div>
+    <div class="field"><label>أسلوب الرسائل</label><div class="chips wrap">${TR_STYLES.map(x=>`<button class="chip" type="button" data-act="trStyle" data-v="${x.id}" aria-pressed="${trStyle===x.id}">${x.label}</button>`).join('')}</div></div></div>
+    <span class="hint">ينطبق على رسالة التجربة، ورسالة الاطمئنان، والمتابعة، والمميزات، وطريقة التحميل.</span>`;
+  renderTrials();renderManualTrial();renderFeatures();
+}
+/* تجربة سويتها من البانل نفسه (زي نيو): رسالة مرتبة بدون ما ننادي البانل ولا ننحفظ */
+const mt={sid:'',user:'',pass:'',hours:'10',name:'',phone:'',url:null};
+function mtTrial(){const s=serverOf(mt.sid);return {panel_id:s.id,username:mt.user.trim(),password:mt.pass.trim(),host:(mt.url??s.url??'').trim(),name:mt.name.trim(),phone:mt.phone.trim()?normPhone(mt.phone):'',hours:Number(toLatin(mt.hours))||0};}
+function renderManualTrial(){
+  const box=$('#mtBox');if(!box)return;if(!canWrite){box.innerHTML='';return}
+  const l=getServers();if(!l.some(s=>s.id===mt.sid))mt.sid=(l.find(s=>!panels.some(p=>p.id===s.id&&p.has_key))||l[0]).id;
+  if(!$('#mt_srv')||!box.contains($('#mt_srv'))){
+    box.innerHTML=`<div class="pcard"><div class="pcard-head"><div><h3>✍️ تجربة سويتها من برا اللوحة</h3><span class="hint">سويت التجربة من البانل نفسه (زي نيو)؟ حط اليوزر والباس، وتطلع لك رسالة مرتبة فيها طريقة التحميل. ما تنحفظ ولا تلمس البانل.</span></div></div>
+      <div class="grid2"><div class="field"><label for="mt_srv">السيرفر</label><select id="mt_srv">${l.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('')}</select></div>
+        <div class="field"><label for="mt_hours">مدة التجربة (ساعات)</label><input id="mt_hours" class="ltr num" inputmode="numeric" value="${esc(mt.hours)}"></div>
+        <div class="field"><label for="mt_user">اليوزر</label><input id="mt_user" class="ltr" autocomplete="off" value="${esc(mt.user)}"></div>
+        <div class="field"><label for="mt_pass">الباس</label><input id="mt_pass" class="ltr" autocomplete="off" value="${esc(mt.pass)}"></div>
+        <div class="field"><label for="mt_name">الاسم (اختياري)</label><input id="mt_name" value="${esc(mt.name)}"></div>
+        <div class="field"><label for="mt_phone">الجوال (اختياري، مع مفتاح الدولة لو برا السعودية)</label><input id="mt_phone" class="ltr" inputmode="tel" value="${esc(mt.phone)}" placeholder="+44 7…"></div></div>
+      <div class="field"><label for="mt_url">رابط السيرفر (اختياري، لو التطبيق يطلبه)</label><input id="mt_url" class="ltr" value=""></div>
+      <div id="mt_out"></div></div>`;
+    $('#mt_srv').value=mt.sid;
+  }
+  $('#mt_url').value=mt.url??serverOf(mt.sid).url??'';
+  renderManualOut();
+}
+function renderManualOut(){
+  const out=$('#mt_out');if(!out)return;const t=mtTrial();
+  if(!t.username||!t.password){out.innerHTML='<span class="hint">اكتب اليوزر والباس وتطلع الرسالة.</span>';return}
+  const msg=trialMsg(t),chk=trialCheckMsg(t),fol=trialFollowMsg(t),ph=t.phone&&t.phone.length>=10?t.phone:'';
+  const b=(lbl,m)=>ph?`<a class="btn sm wa" href="${esc(waUrl(ph,m))}" target="_blank" rel="noopener">${lbl}</a>`:`<button class="btn sm" type="button" data-act="copy" data-v="${esc(m)}">${lbl}</button>`;
+  out.innerHTML=`<div class="preview">${esc(msg)}</div>
+    <div class="msg-acts">${b('💬 رسالة التجربة',msg)}${ph?`<button class="btn sm" type="button" data-act="copy" data-v="${esc(msg)}">📋 انسخها</button>`:''}</div>
+    <span class="hint">بعدين:</span>
+    <div class="msg-acts">${b('👌 اطمّن عليه (بعد ساعة أو ساعتين)',chk)}${b('📣 بعد ما تخلص التجربة',fol)}</div>`;
+}
+function mtInput(el){
+  const k={mt_srv:'sid',mt_user:'user',mt_pass:'pass',mt_hours:'hours',mt_name:'name',mt_phone:'phone',mt_url:'url'}[el.id];if(!k)return;
+  mt[k]=el.value;if(k==='sid'){mt.url=null;$('#mt_url').value=serverOf(mt.sid).url||'';}renderManualOut();
 }
 let ftSrv=null,ftEdit=false,ftDraft=null,ftBusy=false;
-function ftRead(){if(!ftEdit||!$('#ft_feats'))return;ftDraft.features=$('#ft_feats').value;ftDraft.more=$('#ft_more').value;ftDraft.inst=$('#ft_inst').value;}
+function ftRead(){if(!ftEdit||!$('#ft_feats'))return;ftDraft.features=$('#ft_feats').value;ftDraft.more=$('#ft_more').value;ftDraft.inst=$('#ft_inst').value;
+  ftDraft.nameEn=$('#ft_nameEn').value;ftDraft.featEn=$('#ft_featEn').value;ftDraft.instEn=$('#ft_instEn').value;}
 function renderFeatures(){
   const box=$('#ftBox');if(!box)return;
   const l=getServers();if(!l.some(s=>s.id===ftSrv))ftSrv=(l.find(s=>panels.some(p=>p.id===s.id))||l[0]).id;
-  const s=serverOf(ftSrv),sugg=!(Array.isArray(s.features)&&s.features.length),msg=featuresMsg(ftSrv),inst=srvInstall(s);
+  const s=serverOf(ftSrv),sugg=isEn()?!(Array.isArray(s.featuresEn)&&s.featuresEn.length):!(Array.isArray(s.features)&&s.features.length),msg=featuresMsg(ftSrv),inst=instL(s);
   const edit=ftEdit&&ftDraft?`<div class="form">
       <div class="field"><label for="ft_feats">المميزات (كل ميزة في سطر)</label><textarea class="msg" id="ft_feats" dir="auto" style="min-height:150px">${esc(ftDraft.features)}</textarea></div>
       <div class="field"><label>يشتغل على</label><div class="chips wrap">${DEVICES.map(d=>`<button class="chip" type="button" data-act="ftDev" data-v="${d.id}" aria-pressed="${ftDraft.devices.includes(d.id)}">${d.emo} ${d.label}</button>`).join('')}</div></div>
       <div class="field"><label for="ft_inst">📥 طريقة تحميل التطبيق (تنرسل زي ما هي)</label><textarea class="msg" id="ft_inst" dir="auto" style="min-height:170px" placeholder="مثلاً: حمّل تطبيق Downloader واكتب الكود …، وللآيفون ثبّت تطبيق …">${esc(ftDraft.inst)}</textarea></div>
       <div class="field"><label for="ft_more">أجهزة أو تطبيقات ثانية (افصل بينها بفاصلة)</label><input id="ft_more" value="${esc(ftDraft.more)}" placeholder="مثلاً: تطبيق IBO، تطبيق Smarters"></div>
+      <details class="more" ${isEn()?'open':''}><summary>🇬🇧 بالإنجليزي (للزباين الأجانب)</summary><div class="form">
+        <div class="field"><label for="ft_nameEn">اسم السيرفر بالإنجليزي</label><input id="ft_nameEn" class="ltr" value="${esc(ftDraft.nameEn)}"></div>
+        <div class="field"><label for="ft_featEn">Features (one per line)</label><textarea class="msg ltr" id="ft_featEn" dir="ltr" style="min-height:130px">${esc(ftDraft.featEn)}</textarea></div>
+        <div class="field"><label for="ft_instEn">How to install the app</label><textarea class="msg ltr" id="ft_instEn" dir="ltr" style="min-height:170px">${esc(ftDraft.instEn)}</textarea></div></div></details>
       <div class="msg-acts"><button class="btn primary" type="button" data-act="ftSave" ${ftBusy?'disabled':''}>${ftBusy?'جاري الحفظ…':'💾 احفظ مميزات '+esc(s.name)}</button><button class="btn ghost" type="button" data-act="ftCancel">إلغاء</button></div></div>`:'';
   box.innerHTML=`<div class="pcard"><div class="pcard-head"><div><h3>⭐ مميزات الاشتراك</h3><span class="hint">لكل سيرفر مميزاته والأجهزة اللي يشتغل عليها. انسخها وأرسلها لأي أحد يسأل، أو خلها تنضاف لرسالة التجربة.</span></div>
       ${canDelete&&!ftEdit?`<button class="btn sm ghost" type="button" data-act="ftEdit">✏️ عدّل</button>`:''}</div>
     <div class="chips wrap">${l.map(x=>`<button class="chip" type="button" data-act="ftSrv" data-v="${esc(x.id)}" aria-pressed="${x.id===ftSrv}">${esc(x.name)}</button>`).join('')}</div>
-    ${sugg?`<div class="status-line warn">هذي مميزات <b>مقترحة</b> لـ ${esc(s.name)}، ما انحفظت للحين. راجعها${canDelete?' واضغط ✏️ عدّل واحفظها':''}.</div>`:''}
+    ${sugg?`<div class="status-line warn">هذي مميزات <b>مقترحة</b>${isEn()?' (بالإنجليزي)':''} لـ ${esc(s.name)}، ما انحفظت للحين. راجعها${canDelete?' واضغط ✏️ عدّل واحفظها':''}.</div>`:''}
     ${edit}
     <label class="switch" for="ft_price"><span>💰 ضمّن الأسعار في الرسالة</span><input type="checkbox" id="ft_price" ${ftPrice?'checked':''}></label>
     <div class="preview">${esc(msg)}</div>
@@ -2173,19 +2297,25 @@ function renderFeatures(){
       <a class="btn wa" href="${esc('https://wa.me/?text='+encodeURIComponent(inst))}" target="_blank" rel="noopener">💬 أرسلها في واتساب</a></div>`
     :`<div class="status-line warn">ما فيه طريقة تحميل لـ ${esc(s.name)} للحين.${canDelete?' اضغط ✏️ عدّل فوق واكتبها (التطبيق، كود Downloader، رابط الآيفون).':''}</div>`}</div>`;
 }
-function ftStartEdit(){const s=serverOf(ftSrv);ftDraft={features:srvFeatures(s).join('\n'),devices:Array.isArray(s.devices)?[...s.devices]:[...DEV_DEFAULT],more:s.devicesMore||'',inst:srvInstall(s)};ftEdit=true;renderFeatures();$('#ft_feats')?.focus();}
+function ftStartEdit(){const s=serverOf(ftSrv);ftDraft={features:srvFeatures(s).join('\n'),devices:Array.isArray(s.devices)?[...s.devices]:[...DEV_DEFAULT],more:s.devicesMore||'',inst:srvInstall(s),nameEn:srvNameEn(s),featEn:srvFeaturesEn(s).join('\n'),instEn:srvInstallEn(s)};ftEdit=true;renderFeatures();$('#ft_feats')?.focus();}
 async function ftSave(){
   if(!db||!canDelete||ftBusy)return;ftRead();
-  const feats=ftDraft.features.split('\n').map(x=>x.replace(/^[\s•\-–*·✅⚡✔️▫️]+/u,'').trim()).filter(Boolean).map(x=>x.slice(0,120)).slice(0,30);
+  const clean=t=>t.split('\n').map(x=>x.replace(/^[\s•\-–*·✅⚡✔️▫️]+/u,'').trim()).filter(Boolean).map(x=>x.slice(0,120)).slice(0,30);
+  const feats=clean(ftDraft.features),featsEn=clean(ftDraft.featEn);
   if(!feats.length){toast('اكتب ميزة وحدة على الأقل');return}
-  const servers=getServers().map(x=>x.id===ftSrv?{...x,features:feats,devices:ftDraft.devices.filter(id=>DEVICES.some(d=>d.id===id)),devicesMore:ftDraft.more.trim().slice(0,200),install:ftDraft.inst.trim().slice(0,3000)}:x);
+  const servers=getServers().map(x=>x.id===ftSrv?{...x,features:feats,devices:ftDraft.devices.filter(id=>DEVICES.some(d=>d.id===id)),devicesMore:ftDraft.more.trim().slice(0,200),install:ftDraft.inst.trim().slice(0,3000),
+    nameEn:ftDraft.nameEn.trim().slice(0,60),featuresEn:featsEn,installEn:ftDraft.instEn.trim().slice(0,3000)}:x);
   ftBusy=true;renderFeatures();
   try{const next={...settings,servers};await db.saveSettings(next);settings=next;ftEdit=false;ftDraft=null;toast(`انحفظت مميزات ${serverName(ftSrv)} ✅`);}
   catch(ex){toast('ما انحفظت: '+errText(ex,ex.message||''));}
-  finally{ftBusy=false;renderFeatures();renderTrials();}
+  finally{ftBusy=false;renderFeatures();renderTrials();renderManualOut();}
 }
 function trialFollowMsg(t){
-  const sn=serverName(t.panel_id),p=priceOf('12m',t.panel_id);
+  const s=serverOf(t.panel_id),sn=sNm(s),p=priceOf('12m',t.panel_id);
+  if(isEn())return tidyMsg([`Hi ${t.name||'there'} 👋`,`Your trial on ${sn} has ended, what did you think? 😊`,`If you enjoyed it, we can activate a full year${p?` for ${p} ${curEn()}`.trimEnd():''} on the same device within minutes ⚡`,
+    'Just reply *subscribe* and we will take care of everything 🤍','',supBlk()]);
+  if(trStyle==='formal')return tidyMsg([t.name?`مرحباً ${t.name}،`:'مرحباً،',`انتهت تجربتك المجانية على ${sn}، ونتمنى أن تكون نالت رضاك.`,`يسعدنا تفعيل اشتراكك السنوي${p?` بقيمة ${p} ${settings.currency||''}`.trimEnd():''} على نفس الجهاز خلال دقائق.`,
+    'للاشتراك يرجى الرد بكلمة *اشتراك*.','',supBlk()]);
   return [`هلا ${t.name||'والله'} 👋`,`خلصت تجربتك على ${sn}، وش رأيك؟ 😊`,`لو عجبتك، نفعّل لك اشتراك سنة${p?` بـ ${p} ${settings.currency||''}`.trimEnd():''} على نفس الجهاز خلال دقائق ⚡`,
     'رد بـ *اشتراك* ونخدمك على طول 🤍','',supportBlock()].join('\n').trim();
 }
@@ -2224,6 +2354,7 @@ function renderTrials(){
       <div class="preview">${esc(msg)}</div>
       <div class="msg-acts">${t.phone?`<a class="btn wa" href="${esc(waUrl(t.phone,msg))}" target="_blank" rel="noopener">💬 أرسلها في واتساب</a>`:''}
         <button class="btn" type="button" data-act="copy" data-v="${esc(msg)}">📋 انسخ الرسالة</button>
+        ${t.phone?`<a class="btn" href="${esc(waUrl(t.phone,trialCheckMsg(t)))}" target="_blank" rel="noopener">👌 اطمّن عليه بعدين</a>`:''}
         <button class="btn ghost" type="button" data-act="copy" data-v="${esc(t.username)}">نسخ اليوزر</button><button class="btn ghost" type="button" data-act="copy" data-v="${esc(t.password)}">نسخ الباس</button></div>`;}
   else res.innerHTML='';
   if(trErr){$('#tr_stats').innerHTML=`<div class="status-line warn">${trErr==='missing'?'شغّل ملف supabase/trials.sql في Supabase أول (مرة وحدة).':'ما قدرنا نجيب التجارب: '+esc(trErr)}</div>`;$('#tr_list').innerHTML='';btn.disabled=true;return}
@@ -2236,7 +2367,7 @@ function renderTrials(){
     return `<div class="cp-next"><div class="who">${esc(t.name||'بدون اسم')}${t.phone?` <span class="mono hint">+${esc(t.phone)}</span>`:''} <span class="hint">· ${esc(serverName(t.panel_id))} · ${esc(ago(t.created_at))}</span></div>
       <span class="hint">${st} · <span class="mono">${esc(t.username)}</span>${trialDur(t)?` · ${esc(trialDur(t))}`:''}</span>
       <div class="msg-acts"><button class="btn sm" type="button" data-act="copy" data-v="${esc(trialMsg(t))}">📋 بيانات التجربة</button>
-        ${t.phone&&live?`<a class="btn sm wa" href="${esc(waUrl(t.phone,trialMsg(t)))}" target="_blank" rel="noopener">💬 أرسل البيانات</a>`:''}
+        ${t.phone&&live?`<a class="btn sm wa" href="${esc(waUrl(t.phone,trialMsg(t)))}" target="_blank" rel="noopener">💬 أرسل البيانات</a><a class="btn sm" href="${esc(waUrl(t.phone,trialCheckMsg(t)))}" target="_blank" rel="noopener">👌 اطمّن عليه</a>`:''}
         ${t.phone&&!live&&!cv?`<a class="btn sm wa" href="${esc(waUrl(t.phone,trialFollowMsg(t)))}" target="_blank" rel="noopener" data-act="trFollow" data-id="${t.id}">📣 تابعه</a>`:''}
         ${!cv?`<button class="btn sm ghost" type="button" data-act="trConvert" data-id="${t.id}">✅ سجّله زبون</button>`:''}</div></div>`;}).join('')
     :'<span class="hint">ما فيه تجارب للحين.</span>';
