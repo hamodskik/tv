@@ -344,6 +344,7 @@ a.btn.wa[aria-disabled="true"]{opacity:.5;pointer-events:none}
     <button class="tab" role="tab" id="tabRep" data-act="tab" data-tab="rep" aria-selected="false">التقارير</button>
     <button class="tab" role="tab" id="tabRef" data-act="tab" data-tab="ref" aria-selected="false">الإحالات</button>
     <button class="tab" role="tab" id="tabPanel" data-act="tab" data-tab="panel" aria-selected="false">البانل <span class="count" id="cntPanel" hidden>0</span></button>
+    <button class="tab" role="tab" id="tabTrial" data-act="tab" data-tab="trial" aria-selected="false">🧪 التجارب</button>
     <button class="tab" role="tab" id="tabCamp" data-act="tab" data-tab="camp" aria-selected="false">📣 الحملات</button>
   </div>
 
@@ -352,6 +353,7 @@ a.btn.wa[aria-disabled="true"]{opacity:.5;pointer-events:none}
   <section id="viewRep" class="group" hidden></section>
   <section id="viewRef" class="group" hidden></section>
   <section id="viewPanel" class="group" hidden></section>
+  <section id="viewTrial" class="group" hidden></section>
   <section id="viewCamp" class="group" hidden></section>
 
   <section id="viewList" class="group" hidden>
@@ -595,7 +597,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.25.2 (رابط M3U في رسالة التجربة)';
+const APP_VERSION='1.26.0 (تبويب التجارب ومميزات كل سيرفر)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -1032,7 +1034,7 @@ function renderAll(){
   $('#brandName').textContent=settings.store||DEFAULTS.store;
   $('#brandSub').textContent=`لوحة الزبائن · ${getServers().map(s=>s.name).join('، ')}`;
   renderNotice();renderKpis();renderOutbox();renderTasks();renderList();
-  if(tab==='cal')renderCal();if(tab==='rep')renderRep();if(tab==='ref')renderRef();if(tab==='panel')renderPanel();
+  if(tab==='cal')renderCal();if(tab==='rep')renderRep();if(tab==='ref')renderRef();if(tab==='panel')renderPanel();if(tab==='trial')renderTrialTab();
   {const n=panelLines.filter(l=>!l.customer_id&&lineActive(l)).length;const el=$('#cntPanel');el.hidden=!n;el.textContent=n;}
   $('#fab').hidden=!canWrite;$('#btnAuto').hidden=!canDelete||!db;
   const dl=$('#custNames');if(dl)dl.innerHTML=[...new Set(customers.map(c=>c.name))].map(n=>`<option value="${esc(n)}"></option>`).join('');
@@ -1459,6 +1461,12 @@ document.addEventListener('click',e=>{
     case 'cpMode':cp.mode=t.dataset.v;campSave();renderCamp();break;
     case 'cpServer':cp.server=t.dataset.v;campSave();renderCamp(true);break;
     case 'trCreate':trCreate();break;
+    case 'trStyle':trStyle=t.dataset.v;lsSet('tvdash.trialStyle',trStyle);renderTrialTab();break;
+    case 'ftSrv':ftRead();if(ftEdit&&t.dataset.v!==ftSrv){ftEdit=false;ftDraft=null;}ftSrv=t.dataset.v;renderFeatures();break;
+    case 'ftEdit':ftStartEdit();break;
+    case 'ftCancel':ftEdit=false;ftDraft=null;renderFeatures();break;
+    case 'ftDev':{ftRead();const i=ftDraft.devices.indexOf(t.dataset.v);if(i>=0)ftDraft.devices.splice(i,1);else ftDraft.devices.push(t.dataset.v);renderFeatures();break;}
+    case 'ftSave':ftSave();break;
     case 'trFollow':trFollow(t.dataset.id);break;
     case 'trConvert':trConvert(t.dataset.id);break;
     case 'ofKind':cp.of.kind=t.dataset.v;campSave();renderCamp();break;
@@ -1504,6 +1512,8 @@ document.addEventListener('change',e=>{
   if(e.target.id==='cp_wait'){cp.waitOn=e.target.checked;campSave();renderCamp();return}
   if(e.target.id==='ct_srv'){renderContacts();return}
   if(e.target.id==='tr_srv'){trFillPkgs();return}
+  if(e.target.id==='tr_feat'){trFeat=e.target.checked;lsSet('tvdash.trialFeat',trFeat?'1':'0');renderTrials();return}
+  if(e.target.id==='ft_price'){ftPrice=e.target.checked;lsSet('tvdash.ftPrice',ftPrice?'1':'0');renderFeatures();return}
   if(e.target.id==='tr_m3u'){trM3u=e.target.checked;try{localStorage.setItem('tvdash.trialM3u',trM3u?'1':'0')}catch(x){}renderTrials();return}
   if(e.target.id==='cp_mix'){cp.mix=e.target.checked;campSave();renderCamp();return}
   if(['ca_ph','ca_gap','ca_cap'].includes(e.target.id)){caSaveSettings();return}
@@ -1522,9 +1532,9 @@ document.addEventListener('input',e=>{
   if(e.target.id==='r_amt')renewAmt=e.target.value;
   if(e.target.id==='q'){query=e.target.value;renderList();}
 });
-const TABVIEWS={tasks:['#tabTasks','#viewTasks'],list:['#tabList','#viewList'],cal:['#tabCal','#viewCal'],rep:['#tabRep','#viewRep'],ref:['#tabRef','#viewRef'],panel:['#tabPanel','#viewPanel'],camp:['#tabCamp','#viewCamp']};
+const TABVIEWS={tasks:['#tabTasks','#viewTasks'],list:['#tabList','#viewList'],cal:['#tabCal','#viewCal'],rep:['#tabRep','#viewRep'],ref:['#tabRef','#viewRef'],panel:['#tabPanel','#viewPanel'],trial:['#tabTrial','#viewTrial'],camp:['#tabCamp','#viewCamp']};
 function setTab(t){tab=t;for(const [k,[tb,vw]] of Object.entries(TABVIEWS)){$(tb).setAttribute('aria-selected',k===t);$(vw).hidden=k!==t;}
-  if(t==='cal')renderCal();if(t==='rep')renderRep();if(t==='ref')renderRef();if(t==='panel')renderPanel();if(t==='camp')renderCamp();}
+  if(t==='cal')renderCal();if(t==='rep')renderRep();if(t==='ref')renderRef();if(t==='panel')renderPanel();if(t==='trial')renderTrialTab();if(t==='camp')renderCamp();}
 
 $('#custForm').addEventListener('submit',saveForm);
 const refreshAmount=()=>{if(!editingId)$('#f_amount').value=amountFor($('#f_pkg').value,$('#f_screen').value,$('#f_server').value)||'';amountHint();};
@@ -1619,6 +1629,7 @@ function renderSrvEditor(){
     <div class="field"><label>تكلفة الكريدت <b>الواحد</b> عليك (${cur})</label><input data-f="creditCost" class="ltr num" inputmode="decimal" value="${s.creditCost||''}" placeholder="مثلاً: 4">
       <span class="hint">ما تعرفها؟ احسبها: دفعت <input data-f="bPaid" class="ltr num" inputmode="decimal" style="width:80px;display:inline-block" placeholder="500"> ${cur} وأخذت <input data-f="bCr" class="ltr num" inputmode="numeric" style="width:70px;display:inline-block" placeholder="125"> كريدت</span>
       <span class="hint" data-f="ccHint">${ccHint(s.creditCost,s.prices?.['12m']?.cr??DEFAULT_CREDITS['12m'])}</span></div>
+    <span class="hint">⭐ مميزات السيرفر والأجهزة اللي يشتغل عليها: من تبويب 🧪 التجارب.</span>
     <table class="ptable"><thead><tr><th>الباقة</th><th>السعر (${cur})</th><th>أقل سعر</th><th>الكريدت</th></tr></thead><tbody>
       ${PKGS.map(p=>`<tr><td>${p.label}</td><td><input data-p="${p.id}" data-k="p" inputmode="decimal" value="${s.prices?.[p.id]?.p||''}" aria-label="سعر ${p.label}"></td><td><input data-p="${p.id}" data-k="min" inputmode="decimal" value="${s.prices?.[p.id]?.min||''}" aria-label="أقل سعر ${p.label}"></td><td><input data-p="${p.id}" data-k="cr" inputmode="numeric" value="${s.prices?.[p.id]?.cr??DEFAULT_CREDITS[p.id]??''}" aria-label="كريدت ${p.label}"></td></tr>`).join('')}
     </tbody></table></div>`).join('');
@@ -2020,9 +2031,9 @@ function renderPanel(){
       ${res.panel_total!=null&&res.panel_total>lines.length?`<div class="status-line err">البانل يقول عندك ${res.panel_total} خط، ووصلنا ${lines.length} بس. اضغط "مزامنة الحين"، ولو بقى الفرق كلّمني.</div>`:''}
       ${res.dates_updated||res.phones_added||res.passwords_updated?`<span class="hint">آخر مزامنة: ${res.dates_updated||0} تاريخ انتهاء تحدّث · ${res.phones_added||0} جوال انضاف · ${res.passwords_updated||0} باسورد تحدّث</span>`:''}
     </div>`;}).join('');
-  if(!$('#plCards')||!v.contains($('#plCards')))v.innerHTML='<div id="plCards" class="group"></div><div id="trBox" class="group"></div><div id="plBox" class="group"></div>';
+  if(!$('#plCards')||!v.contains($('#plCards')))v.innerHTML='<div id="plCards" class="group"></div><div id="plBox" class="group"></div>';
   $('#plCards').innerHTML=cards;
-  renderTrials();renderPanelLines();pollPanel();
+  renderPanelLines();pollPanel();
 }
 // خانة البحث تنرسم مرة وحدة، والنتائج بس تتحدّث مع الكتابة (عشان ما يطير المؤشر ولا يسكّر الكيبورد)
 /* ---------- free trials: a trial line for someone without adding them as a customer ---------- */
@@ -2034,7 +2045,7 @@ async function loadTrials(){
   try{const {data,error}=await sb.from('trials').select('*').order('id',{ascending:false}).limit(300);if(error)throw error;trials=data||[];trErr='';}
   catch(ex){trErr=/trials|schema cache|does not exist/i.test(ex.message||'')?'missing':errText(ex,ex.message||'');}
   finally{trLoading=false}
-  if(tab==='panel')renderTrials();
+  if(tab==='trial')renderTrials();
 }
 const hoursAr=n=>n==1?'ساعة':n==2?'ساعتين':n<=10?`${n} ساعات`:`${n} ساعة`;
 function trialDur(t){const m=String(t.package_name||'').match(/(\d+)\s*HOUR/i);if(m)return hoursAr(Number(m[1]));
@@ -2043,12 +2054,92 @@ const timeAr=ts=>new Date(ts).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeri
 let trM3u=(()=>{try{return localStorage.getItem('tvdash.trialM3u')==='1'}catch(e){return false}})();
 function m3uUrl(t){const h=String(t.host||'').trim().replace(/\/+$/,'');if(!h||!t.username)return '';
   return `${/^https?:\/\//i.test(h)?h:'http://'+h}/get.php?username=${encodeURIComponent(t.username)}&password=${encodeURIComponent(t.password||'')}&type=m3u_plus&output=ts`;}
+/* ---------- مميزات كل سيرفر والأجهزة اللي يشتغل عليها + أسلوب الرسائل ---------- */
+const lsGet=k=>{try{return localStorage.getItem(k)}catch(e){return null}},lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+const TR_STYLES=[{id:'hype',label:'🔥 حماسي'},{id:'formal',label:'🎩 رسمي'},{id:'neat',label:'📋 مرتب'}];
+let trStyle=TR_STYLES.some(x=>x.id===lsGet('tvdash.trialStyle'))?lsGet('tvdash.trialStyle'):'neat';
+let trFeat=lsGet('tvdash.trialFeat')!=='0',ftPrice=lsGet('tvdash.ftPrice')!=='0';
+const DEVICES=[{id:'smart',emo:'📺',label:'شاشات سمارت (سامسونج و LG)'},{id:'androidtv',emo:'📦',label:'أندرويد TV والبوكسات'},{id:'firestick',emo:'🔥',label:'فاير ستك'},
+  {id:'appletv',emo:'🍎',label:'أبل TV'},{id:'iphone',emo:'📱',label:'آيفون وآيباد'},{id:'android',emo:'🤖',label:'جوالات أندرويد'},{id:'pc',emo:'💻',label:'الكمبيوتر واللابتوب'},{id:'mag',emo:'📡',label:'أجهزة MAG'}];
+const DEV_DEFAULT=['smart','androidtv','firestick','appletv','iphone','android','pc'];
+const FEAT_SUGGEST=['قنوات عربية وعالمية بجودة FHD و 4K','كل المباريات والدوريات مباشرة','أفلام ومسلسلات محدّثة باستمرار','قسم خاص للأطفال','بث ثابت بدون تقطيع','تفعيل خلال دقائق ودعم فني سريع'];
+const srvFeatures=s=>Array.isArray(s?.features)&&s.features.length?s.features:FEAT_SUGGEST;
+function srvDevices(s){
+  const ids=Array.isArray(s?.devices)?s.devices:DEV_DEFAULT;
+  const more=String(s?.devicesMore||'').split(/[،,\n]/).map(x=>x.trim()).filter(Boolean).map(label=>({emo:'▫️',label}));
+  return [...DEVICES.filter(d=>ids.includes(d.id)),...more];
+}
+const tidyMsg=l=>l.join('\n').replace(/\n{3,}/g,'\n\n').trim();
+function featBlock(s,st){
+  const f=srvFeatures(s),d=srvDevices(s);
+  if(st==='hype')return [f.length?`*وش يميز ${s.name}؟* 🤩`:'',...f.map(x=>`⚡ ${x}`),d.length?`\n📲 *يشتغل على:* ${d.map(x=>x.label).join(' • ')}`:''].filter(Boolean).join('\n');
+  if(st==='formal')return [f.length?'مميزات الاشتراك:':'',...f.map(x=>`• ${x}`),d.length?`\nالأجهزة المدعومة: ${d.map(x=>x.label).join('، ')}.`:''].filter(Boolean).join('\n');
+  return [f.length?'✨ *المميزات:*':'',...f.map(x=>`✅ ${x}`),d.length?'\n📲 *يشتغل على:*':'',...d.map(x=>`${x.emo} ${x.label}`)].filter(Boolean).join('\n');
+}
+function featuresMsg(sid){
+  const s=serverOf(sid),cur=settings.currency||'',store=settings.store||DEFAULTS.store,yr=priceOf('12m',sid);
+  const pr=ftPrice?PKGS.filter(p=>p.id!=='trial'&&priceOf(p.id,sid)>0):[];
+  const fb=featBlock(s,trStyle),pl=pre=>pr.map(p=>`${pre}${p.label}: ${priceOf(p.id,sid)} ${cur}`.trimEnd());
+  if(trStyle==='hype'){const oth=pr.filter(p=>p.id!=='12m');
+    return tidyMsg([`🔥 *اشتراك ${s.name}… المتعة كلها في مكان واحد!* 🔥`,'',fb,'',
+      ftPrice&&yr?`💰 *السنة بـ ${yr} ${cur} بس!* 🤑`.replace('  ',' '):'',oth.length?`وعندنا: ${oth.map(p=>`${p.label} ${priceOf(p.id,sid)}`).join(' · ')}`:'','',
+      'جرّبه الحين *ببلاش* وشوف الفرق بنفسك 😍','اطلب تجربتك المجانية ونجهزها لك خلال دقائق ⚡','',supportBlock()]);}
+  if(trStyle==='formal')return tidyMsg(['السلام عليكم ورحمة الله،',`يسعدنا في ${store} تعريفكم بخدمة اشتراك ${s.name}:`,'',fb,'',
+    pr.length?'الأسعار:':'',...pl('• '),'','يسعدنا تواصلكم للاستفسار أو لطلب تجربة مجانية قبل الاشتراك.','',supportBlock()]);
+  return tidyMsg([`📺 *اشتراك ${s.name}*`,'',fb,'',pr.length?'💰 *الأسعار:*':'',...pl('• '),'','🎁 تقدر تجرّب قبل ما تشترك: اطلب تجربتك المجانية الحين','',supportBlock()]);
+}
 function trialMsg(t){
-  const m3u=trM3u?m3uUrl(t):'';
-  const sn=serverName(t.panel_id),dur=trialDur(t),live=t.expires_at&&new Date(t.expires_at)>Date.now();
-  return [`هلا ${t.name||'والله'} 👋`,`هذي تجربتك المجانية على ${sn} 🎉`,dur?`⏱️ مدة التجربة: ${dur}${live?` (لين الساعة ${timeAr(t.expires_at)})`:''}`:'','',
-    `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'',m3u?`📺 رابط M3U: ${m3u}`:'','',
-    'جرّب وقول لنا رأيك، ولو عجبتك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق 🤍','',supportBlock()].filter((l,i,a)=>l!==''||(a[i-1]!==''&&i>0)).join('\n').trim();
+  const s=serverOf(t.panel_id),sn=serverName(t.panel_id),dur=trialDur(t),live=t.expires_at&&new Date(t.expires_at)>Date.now(),until=live?timeAr(t.expires_at):'';
+  const m3u=trM3u?m3uUrl(t):'',feat=trFeat?featBlock(s,trStyle):'';
+  if(trStyle==='hype')return tidyMsg([`🔥 *هلا ${t.name||'والله'}! تجربتك على ${sn} جاهزة* 🔥`,dur?`⏱️ عندك *${dur}* تستمتع فيها${until?` (لين الساعة ${until})`:''}`:'','',
+    `👤 *اليوزر:* ${t.username}`,`🔑 *الباس:* ${t.password}`,t.host?`🌐 *الرابط:* ${t.host}`:'',m3u?`📺 *رابط M3U:* ${m3u}`:'','',feat,'',
+    'جرّب وانبسط 😍 ولو عجبك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق ⚡','',supportBlock()]);
+  if(trStyle==='formal')return tidyMsg([t.name?`السلام عليكم ${t.name}،`:'السلام عليكم ورحمة الله،',`نشكر اهتمامك بخدمات ${settings.store||DEFAULTS.store}، وتم تفعيل تجربتك المجانية على ${sn}.`,'',
+    dur?`مدة التجربة: ${dur}${until?` (تنتهي الساعة ${until})`:''}`:'',`اسم المستخدم: ${t.username}`,`كلمة المرور: ${t.password}`,t.host?`رابط السيرفر: ${t.host}`:'',m3u?`رابط M3U: ${m3u}`:'','',feat,'',
+    'يسعدنا سماع رأيك بعد التجربة، وفي حال رغبتك بالاشتراك يتم التفعيل على نفس الجهاز خلال دقائق.','',supportBlock()]);
+  return tidyMsg([`هلا ${t.name||'والله'} 👋`,`هذي تجربتك المجانية على ${sn} 🎉`,dur?`⏱️ مدة التجربة: ${dur}${until?` (لين الساعة ${until})`:''}`:'','',
+    `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'',m3u?`📺 رابط M3U: ${m3u}`:'','',feat,'',
+    'جرّب وقول لنا رأيك، ولو عجبتك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق 🤍','',supportBlock()]);
+}
+/* تبويب التجارب: الأسلوب فوق، بعدها التجربة، بعدها المميزات */
+function renderTrialTab(){
+  const v=$('#viewTrial');if(!v)return;
+  if(!$('#trStyleBox')||!v.contains($('#trStyleBox')))v.innerHTML='<div id="trStyleBox"></div><div id="trBox" class="group"></div><div id="ftBox" class="group"></div>';
+  $('#trStyleBox').innerHTML=`<div class="field"><label>أسلوب الرسائل</label><div class="chips wrap">${TR_STYLES.map(x=>`<button class="chip" type="button" data-act="trStyle" data-v="${x.id}" aria-pressed="${trStyle===x.id}">${x.label}</button>`).join('')}</div>
+    <span class="hint">ينطبق على رسالة التجربة ورسالة المميزات.</span></div>`;
+  renderTrials();renderFeatures();
+}
+let ftSrv=null,ftEdit=false,ftDraft=null,ftBusy=false;
+function ftRead(){if(!ftEdit||!$('#ft_feats'))return;ftDraft.features=$('#ft_feats').value;ftDraft.more=$('#ft_more').value;}
+function renderFeatures(){
+  const box=$('#ftBox');if(!box)return;
+  const l=getServers();if(!l.some(s=>s.id===ftSrv))ftSrv=(l.find(s=>panels.some(p=>p.id===s.id))||l[0]).id;
+  const s=serverOf(ftSrv),sugg=!(Array.isArray(s.features)&&s.features.length),msg=featuresMsg(ftSrv);
+  const edit=ftEdit&&ftDraft?`<div class="form">
+      <div class="field"><label for="ft_feats">المميزات (كل ميزة في سطر)</label><textarea class="msg" id="ft_feats" dir="auto" style="min-height:150px">${esc(ftDraft.features)}</textarea></div>
+      <div class="field"><label>يشتغل على</label><div class="chips wrap">${DEVICES.map(d=>`<button class="chip" type="button" data-act="ftDev" data-v="${d.id}" aria-pressed="${ftDraft.devices.includes(d.id)}">${d.emo} ${d.label}</button>`).join('')}</div></div>
+      <div class="field"><label for="ft_more">أجهزة أو تطبيقات ثانية (افصل بينها بفاصلة)</label><input id="ft_more" value="${esc(ftDraft.more)}" placeholder="مثلاً: تطبيق IBO، تطبيق Smarters"></div>
+      <div class="msg-acts"><button class="btn primary" type="button" data-act="ftSave" ${ftBusy?'disabled':''}>${ftBusy?'جاري الحفظ…':'💾 احفظ مميزات '+esc(s.name)}</button><button class="btn ghost" type="button" data-act="ftCancel">إلغاء</button></div></div>`:'';
+  box.innerHTML=`<div class="pcard"><div class="pcard-head"><div><h3>⭐ مميزات الاشتراك</h3><span class="hint">لكل سيرفر مميزاته والأجهزة اللي يشتغل عليها. انسخها وأرسلها لأي أحد يسأل، أو خلها تنضاف لرسالة التجربة.</span></div>
+      ${canDelete&&!ftEdit?`<button class="btn sm ghost" type="button" data-act="ftEdit">✏️ عدّل</button>`:''}</div>
+    <div class="chips wrap">${l.map(x=>`<button class="chip" type="button" data-act="ftSrv" data-v="${esc(x.id)}" aria-pressed="${x.id===ftSrv}">${esc(x.name)}</button>`).join('')}</div>
+    ${sugg?`<div class="status-line warn">هذي مميزات <b>مقترحة</b> لـ ${esc(s.name)}، ما انحفظت للحين. راجعها${canDelete?' واضغط ✏️ عدّل واحفظها':''}.</div>`:''}
+    ${edit}
+    <label class="switch" for="ft_price"><span>💰 ضمّن الأسعار في الرسالة</span><input type="checkbox" id="ft_price" ${ftPrice?'checked':''}></label>
+    <div class="preview">${esc(msg)}</div>
+    <div class="msg-acts"><button class="btn" type="button" data-act="copy" data-v="${esc(msg)}">📋 انسخ الرسالة</button>
+      <a class="btn wa" href="${esc('https://wa.me/?text='+encodeURIComponent(msg))}" target="_blank" rel="noopener">💬 أرسلها في واتساب</a></div></div>`;
+}
+function ftStartEdit(){const s=serverOf(ftSrv);ftDraft={features:srvFeatures(s).join('\n'),devices:Array.isArray(s.devices)?[...s.devices]:[...DEV_DEFAULT],more:s.devicesMore||''};ftEdit=true;renderFeatures();$('#ft_feats')?.focus();}
+async function ftSave(){
+  if(!db||!canDelete||ftBusy)return;ftRead();
+  const feats=ftDraft.features.split('\n').map(x=>x.replace(/^[\s•\-–*·✅⚡✔️▫️]+/u,'').trim()).filter(Boolean).map(x=>x.slice(0,120)).slice(0,30);
+  if(!feats.length){toast('اكتب ميزة وحدة على الأقل');return}
+  const servers=getServers().map(x=>x.id===ftSrv?{...x,features:feats,devices:ftDraft.devices.filter(id=>DEVICES.some(d=>d.id===id)),devicesMore:ftDraft.more.trim().slice(0,200)}:x);
+  ftBusy=true;renderFeatures();
+  try{const next={...settings,servers};await db.saveSettings(next);settings=next;ftEdit=false;ftDraft=null;toast(`انحفظت مميزات ${serverName(ftSrv)} ✅`);}
+  catch(ex){toast('ما انحفظت: '+errText(ex,ex.message||''));}
+  finally{ftBusy=false;renderFeatures();renderTrials();}
 }
 function trialFollowMsg(t){
   const sn=serverName(t.panel_id),p=priceOf('12m',t.panel_id);
@@ -2062,7 +2153,8 @@ function trialConverted(t){
 function renderTrials(){
   const box=$('#trBox');if(!box)return;
   const tps=trialPanels();
-  if(!canWrite||!tps.length){box.innerHTML='';return}
+  if(!canWrite){box.innerHTML='';return}
+  if(!tps.length){box.innerHTML=`<div class="pcard"><div class="pcard-head"><div><h3>🧪 التجارب المجانية</h3><span class="hint">تحتاج سيرفر مربوط بالبانل وفيه باقات تجربة مجانية. اربطه من تبويب البانل واضغط "مزامنة الحين".</span></div></div></div>`;return}
   if(!trials&&!trErr&&!trLoading)loadTrials();
   if(!$('#tr_btn')||!box.contains($('#tr_btn'))){
     box.innerHTML=`<div class="pcard"><div class="pcard-head"><div><h3>🧪 التجارب المجانية</h3><span class="hint">تجربة للعميل بدون ما ينضاف كزبون، وما تنحسب في الزبائن ولا الأرباح. باقات التجربة المجانية بس (0 كريدت).</span></div></div>
@@ -2071,11 +2163,12 @@ function renderTrials(){
         <div class="field"><label for="tr_name">الاسم (اختياري)</label><input id="tr_name" placeholder="مثلاً: أبو فهد"></div>
         <div class="field"><label for="tr_phone">الجوال (اختياري)</label><input id="tr_phone" class="ltr" inputmode="tel" placeholder="05xxxxxxxx"></div></div>
       <label class="switch" for="tr_m3u"><span>📺 ضمّن رابط M3U في الرسالة <span class="hint">(للي يستخدم تطبيقات تطلب رابط القائمة كامل، زي IBO وغيره)</span></span><input type="checkbox" id="tr_m3u"></label>
+      <label class="switch" for="tr_feat"><span>⭐ ضمّن مميزات السيرفر والأجهزة في الرسالة</span><input type="checkbox" id="tr_feat"></label>
       <div class="msg-acts"><button class="btn primary" type="button" data-act="trCreate" id="tr_btn">🧪 سوّ التجربة (مجانية)</button></div>
       <div id="tr_res" class="form"></div>
       <div id="tr_stats"></div>
       <details class="more"><summary>التجارب السابقة</summary><div id="tr_list" class="form"></div></details></div>`;
-    $('#tr_m3u').checked=trM3u;
+    $('#tr_m3u').checked=trM3u;$('#tr_feat').checked=trFeat;
     $('#tr_srv').innerHTML=tps.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     trFillPkgs();
   }
