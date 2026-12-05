@@ -165,6 +165,11 @@ button,input,select,textarea{font:inherit;color:inherit}
 .fact div{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}
 .fact strong{font-weight:600;overflow-wrap:anywhere}
 .fact div{flex-wrap:wrap}.fact strong.mono{font-size:.86rem;white-space:nowrap}
+.cred{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);padding:10px 12px;display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.cred-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.cred-row{display:grid;grid-template-columns:80px minmax(0,1fr) auto;gap:8px;align-items:center;direction:ltr;border-top:1px solid var(--line);padding-top:6px}
+.cred-row span{font-size:.76rem;color:var(--muted);font-weight:600}
+.cred-row bdi{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.9rem;font-weight:600}
 .fact.wide{grid-column:1/-1}.fact.wide div{flex-wrap:nowrap}.fact.wide strong.mono{font-size:.95rem}
 .tone-row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.tone-row>span{font-size:.82rem;color:var(--muted);font-weight:600}
 .var-chip{font-family:var(--font-body);font-size:.8rem}
@@ -597,7 +602,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.28.0 (رسائل التجربة بالإنجليزي + تجربة من برا اللوحة)';
+const APP_VERSION='1.28.1 (نسخ بيانات الدخول و M3U من صفحة الزبون)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -1057,6 +1062,7 @@ function renderDetail(force){
   const sentAt=detailTpl==='quality'?(c.qualityDone?'تم':null):(c.sent||{})[sentKey(detailTpl,c)];
   const msg=tpl(detailTpl,c,tone,detailVar);const nVar=variants(detailTpl,tone).length;
   const renewFrom=d>=0?c.endDate:today();
+  const cred=credOf(c);
   const fact=(lbl,val,copy,cls,wide)=>`<div class="fact${wide?' wide':''}"><span>${lbl}</span><div><strong class="${cls||''}">${esc(val||'—')}</strong>${copy&&val?`<button class="copy" type="button" data-act="copy" data-v="${esc(copy)}">نسخ</button>`:''}</div></div>`;
   $('#detailBody').innerHTML=`
     <div class="sheet-head"><div><h3 id="detTitle">${esc(c.name)} ${c.example?'<span class="tag ex">مثال</span>':''}</h3><div style="margin-top:6px">${pill(d)}</div></div><button class="x" type="button" data-act="close" aria-label="إغلاق">×</button></div>
@@ -1064,8 +1070,8 @@ function renderDetail(force){
       ${fact('الجوال',prettyPhone(c.phone),c.phone?'+'+c.phone:'','mono',1)}
       ${isIbo(c)||c.mac?fact('MAC Address',c.mac,c.mac,'mono',1):''}
       ${isIbo(c)||c.deviceKey?fact('Device Key',c.deviceKey,c.deviceKey,'mono',1):''}
-      ${!isIbo(c)||c.lineUser?fact('Username',c.lineUser,c.lineUser,'mono',1):''}
-      ${!isIbo(c)||c.linePass?fact('Password',c.linePass,c.linePass,'mono',1):''}
+      ${!cred&&(!isIbo(c)||c.lineUser)?fact('Username',c.lineUser,c.lineUser,'mono',1):''}
+      ${!cred&&(!isIbo(c)||c.linePass)?fact('Password',c.linePass,c.linePass,'mono',1):''}
       ${fact('الباقة',pkgLabel(c.pkg))}
       ${fact('السيرفر',serverName(c.serverId))}
       ${fact('الجهاز',screenLabel(c.screen))}
@@ -1077,6 +1083,7 @@ function renderDetail(force){
       ${fact('صافي الربح منه',hasCostSetup()?`${Math.round(total-(pays.reduce((a,p)=>a+payCost(p,c),0))).toLocaleString('en-US')} ${settings.currency||''}`:'حدد تكلفة الكريدت')}
       ${fact('مين أحاله',c.referredBy||'—')}
     </div>
+    ${credBox(c,cred)}
     ${panelFact(c)}
     ${c.notes?`<div class="notes">${esc(c.notes)}</div>`:''}
     <div class="sec">
@@ -2013,6 +2020,21 @@ let pnPoll=null;
 function pollPanel(){clearTimeout(pnPoll);if(panels.some(pnSyncing))pnPoll=setTimeout(async()=>{const before=JSON.stringify(panels.map(p=>p.last_sync_at));await loadPanel();
   if(JSON.stringify(panels.map(p=>p.last_sync_at))!==before){await store.load();const p=panels.find(x=>x.last_status==='ok'&&x.last_result);toast(p?.last_result?`انتهت المزامنة: ${p.last_result.linked||0} مربوط · ${p.last_result.dates_updated||0} تاريخ تحدّث · ${p.last_result.phones_added||0} جوال انضاف`:'انتهت المزامنة');}
   else renderAll();pollPanel();},10000);}
+/* بيانات الدخول بسرعة: Host / Username / Password / M3U زي نافذة البانل */
+function credOf(c){
+  const l=panelLines.find(x=>x.customer_id===c.id),u=c.lineUser||l?.username||'',p=c.linePass||l?.password||'';if(!u)return null;
+  const host=String(l?.playlist_host||serverOf(c.serverId)?.url||'').trim();
+  return {host,u,p,m3u:host&&p?m3uUrl({host,username:u,password:p}):''};
+}
+function credBox(c,k){
+  if(!k)return '';
+  const row=(lbl,v)=>v?`<div class="cred-row"><span>${lbl}</span><bdi class="mono" title="${esc(v)}">${esc(v)}</bdi><button class="copy" type="button" data-act="copy" data-v="${esc(v)}">نسخ</button></div>`:'';
+  const all=[k.host&&`Host: ${k.host}`,`Username: ${k.u}`,k.p&&`Password: ${k.p}`].filter(Boolean).join('\n');
+  return `<div class="cred"><div class="cred-head"><b>🔑 بيانات الدخول</b><div class="msg-acts" style="margin:0">
+      <button class="btn sm" type="button" data-act="copy" data-v="${esc(all)}">📋 نسخ البيانات</button>
+      ${k.m3u?`<button class="btn sm" type="button" data-act="copy" data-v="${esc(k.m3u)}">📺 نسخ رابط M3U</button>`:''}</div></div>
+    ${row('Host',k.host)}${row('Username',k.u)}${row('Password',k.p)}${row('M3U',k.m3u)}</div>`;
+}
 function panelFact(c){
   const l=panelLines.find(x=>x.customer_id===c.id);if(!l)return '';
   const st=l.banned?'محظور':!l.enabled?'موقوف':lineActive(l)?'شغال ✓':'منتهي';
