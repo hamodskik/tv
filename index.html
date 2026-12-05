@@ -595,7 +595,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.25.1 (باقات سنة و3 شهور وسنتين)';
+const APP_VERSION='1.25.2 (رابط M3U في رسالة التجربة)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -1504,6 +1504,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='cp_wait'){cp.waitOn=e.target.checked;campSave();renderCamp();return}
   if(e.target.id==='ct_srv'){renderContacts();return}
   if(e.target.id==='tr_srv'){trFillPkgs();return}
+  if(e.target.id==='tr_m3u'){trM3u=e.target.checked;try{localStorage.setItem('tvdash.trialM3u',trM3u?'1':'0')}catch(x){}renderTrials();return}
   if(e.target.id==='cp_mix'){cp.mix=e.target.checked;campSave();renderCamp();return}
   if(['ca_ph','ca_gap','ca_cap'].includes(e.target.id)){caSaveSettings();return}
   if(e.target.id==='pla_pkg'&&plaState[openId]){const st=plaState[openId];st.pkg=e.target.value;st.err='';const c=customers.find(x=>x.id===openId);const pk=panelPkgs(panelFor(serverOf(c.serverId).id)).find(x=>String(x.id)===st.pkg);
@@ -2039,10 +2040,14 @@ const hoursAr=n=>n==1?'ساعة':n==2?'ساعتين':n<=10?`${n} ساعات`:`${
 function trialDur(t){const m=String(t.package_name||'').match(/(\d+)\s*HOUR/i);if(m)return hoursAr(Number(m[1]));
   if(t.expires_at&&t.created_at){const hh=Math.round((new Date(t.expires_at)-new Date(t.created_at))/3600000);if(hh>0&&hh<72)return hoursAr(hh);}return '';}
 const timeAr=ts=>new Date(ts).toLocaleTimeString('ar-SA-u-nu-latn',{hour:'numeric',minute:'2-digit'});
+let trM3u=(()=>{try{return localStorage.getItem('tvdash.trialM3u')==='1'}catch(e){return false}})();
+function m3uUrl(t){const h=String(t.host||'').trim().replace(/\/+$/,'');if(!h||!t.username)return '';
+  return `${/^https?:\/\//i.test(h)?h:'http://'+h}/get.php?username=${encodeURIComponent(t.username)}&password=${encodeURIComponent(t.password||'')}&type=m3u_plus&output=ts`;}
 function trialMsg(t){
+  const m3u=trM3u?m3uUrl(t):'';
   const sn=serverName(t.panel_id),dur=trialDur(t),live=t.expires_at&&new Date(t.expires_at)>Date.now();
   return [`هلا ${t.name||'والله'} 👋`,`هذي تجربتك المجانية على ${sn} 🎉`,dur?`⏱️ مدة التجربة: ${dur}${live?` (لين الساعة ${timeAr(t.expires_at)})`:''}`:'','',
-    `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'','',
+    `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'',m3u?`📺 رابط M3U: ${m3u}`:'','',
     'جرّب وقول لنا رأيك، ولو عجبتك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق 🤍','',supportBlock()].filter((l,i,a)=>l!==''||(a[i-1]!==''&&i>0)).join('\n').trim();
 }
 function trialFollowMsg(t){
@@ -2065,10 +2070,12 @@ function renderTrials(){
         <div class="field"><label for="tr_pkg">التجربة</label><select id="tr_pkg"></select></div>
         <div class="field"><label for="tr_name">الاسم (اختياري)</label><input id="tr_name" placeholder="مثلاً: أبو فهد"></div>
         <div class="field"><label for="tr_phone">الجوال (اختياري)</label><input id="tr_phone" class="ltr" inputmode="tel" placeholder="05xxxxxxxx"></div></div>
+      <label class="switch" for="tr_m3u"><span>📺 ضمّن رابط M3U في الرسالة <span class="hint">(للي يستخدم تطبيقات تطلب رابط القائمة كامل، زي IBO وغيره)</span></span><input type="checkbox" id="tr_m3u"></label>
       <div class="msg-acts"><button class="btn primary" type="button" data-act="trCreate" id="tr_btn">🧪 سوّ التجربة (مجانية)</button></div>
       <div id="tr_res" class="form"></div>
       <div id="tr_stats"></div>
       <details class="more"><summary>التجارب السابقة</summary><div id="tr_list" class="form"></div></details></div>`;
+    $('#tr_m3u').checked=trM3u;
     $('#tr_srv').innerHTML=tps.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     trFillPkgs();
   }
