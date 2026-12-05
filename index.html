@@ -597,7 +597,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.26.0 (تبويب التجارب ومميزات كل سيرفر)';
+const APP_VERSION='1.27.0 (طريقة تحميل التطبيق لكل سيرفر)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -1512,6 +1512,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='cp_wait'){cp.waitOn=e.target.checked;campSave();renderCamp();return}
   if(e.target.id==='ct_srv'){renderContacts();return}
   if(e.target.id==='tr_srv'){trFillPkgs();return}
+  if(e.target.id==='tr_inst'){trInst=e.target.checked;lsSet('tvdash.trialInst',trInst?'1':'0');renderTrials();return}
   if(e.target.id==='tr_feat'){trFeat=e.target.checked;lsSet('tvdash.trialFeat',trFeat?'1':'0');renderTrials();return}
   if(e.target.id==='ft_price'){ftPrice=e.target.checked;lsSet('tvdash.ftPrice',ftPrice?'1':'0');renderFeatures();return}
   if(e.target.id==='tr_m3u'){trM3u=e.target.checked;try{localStorage.setItem('tvdash.trialM3u',trM3u?'1':'0')}catch(x){}renderTrials();return}
@@ -2063,6 +2064,20 @@ const DEVICES=[{id:'smart',emo:'📺',label:'شاشات سمارت (سامسون
   {id:'appletv',emo:'🍎',label:'أبل TV'},{id:'iphone',emo:'📱',label:'آيفون وآيباد'},{id:'android',emo:'🤖',label:'جوالات أندرويد'},{id:'pc',emo:'💻',label:'الكمبيوتر واللابتوب'},{id:'mag',emo:'📡',label:'أجهزة MAG'}];
 const DEV_DEFAULT=['smart','androidtv','firestick','appletv','iphone','android','pc'];
 const FEAT_SUGGEST=['قنوات عربية وعالمية بجودة FHD و 4K','كل المباريات والدوريات مباشرة','أفلام ومسلسلات محدّثة باستمرار','قسم خاص للأطفال','بث ثابت بدون تقطيع','تفعيل خلال دقائق ودعم فني سريع'];
+const VULTURE_INSTALL=`📲 *طريقة تحميل تطبيق فولتشر مكس (VULTURE MIX):*
+
+✅ *أندرويد (شاشات أندرويد – بوكسات – جوالات):*
+حمّل تطبيق *Downloader* من متجر قوقل، وبعد التحميل افتحه واضغط *سماح*. بيطلع لك مستطيل طويل في النص، اكتب فيه الرقم *7756658* واضغط *Go*، بيحوّلك على تحميل التطبيق وثبّته.
+*أو عبر الرابط المباشر للأندرويد* 👇
+tinyurl.com/vumx4
+
+✅ *أجهزة أبل (أبل TV – آيفون – آيباد):*
+ثبّت تطبيق *VAR Player Unlock* 👇
+https://apps.apple.com/app/id6477530321
+بعد التثبيت افتحه، بتطلع لك أيقونات، اختر *Codes*، يطلب منك رقم: اكتب *7*، وبعدها ادخل بيانات اشتراكك.`;
+// لو انحفظت (حتى لو فاضية) ناخذ المحفوظ، وإلا فولتشر لها رسالة جاهزة
+const srvInstall=s=>typeof s?.install==='string'?s.install.trim():/فولتشر|vulture/i.test(s?.name||'')?VULTURE_INSTALL:'';
+let trInst=lsGet('tvdash.trialInst')!=='0';
 const srvFeatures=s=>Array.isArray(s?.features)&&s.features.length?s.features:FEAT_SUGGEST;
 function srvDevices(s){
   const ids=Array.isArray(s?.devices)?s.devices:DEV_DEFAULT;
@@ -2090,15 +2105,15 @@ function featuresMsg(sid){
 }
 function trialMsg(t){
   const s=serverOf(t.panel_id),sn=serverName(t.panel_id),dur=trialDur(t),live=t.expires_at&&new Date(t.expires_at)>Date.now(),until=live?timeAr(t.expires_at):'';
-  const m3u=trM3u?m3uUrl(t):'',feat=trFeat?featBlock(s,trStyle):'';
+  const m3u=trM3u?m3uUrl(t):'',feat=trFeat?featBlock(s,trStyle):'',inst=trInst?srvInstall(s):'';
   if(trStyle==='hype')return tidyMsg([`🔥 *هلا ${t.name||'والله'}! تجربتك على ${sn} جاهزة* 🔥`,dur?`⏱️ عندك *${dur}* تستمتع فيها${until?` (لين الساعة ${until})`:''}`:'','',
-    `👤 *اليوزر:* ${t.username}`,`🔑 *الباس:* ${t.password}`,t.host?`🌐 *الرابط:* ${t.host}`:'',m3u?`📺 *رابط M3U:* ${m3u}`:'','',feat,'',
+    `👤 *اليوزر:* ${t.username}`,`🔑 *الباس:* ${t.password}`,t.host?`🌐 *الرابط:* ${t.host}`:'',m3u?`📺 *رابط M3U:* ${m3u}`:'','',inst,'',feat,'',
     'جرّب وانبسط 😍 ولو عجبك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق ⚡','',supportBlock()]);
   if(trStyle==='formal')return tidyMsg([t.name?`السلام عليكم ${t.name}،`:'السلام عليكم ورحمة الله،',`نشكر اهتمامك بخدمات ${settings.store||DEFAULTS.store}، وتم تفعيل تجربتك المجانية على ${sn}.`,'',
-    dur?`مدة التجربة: ${dur}${until?` (تنتهي الساعة ${until})`:''}`:'',`اسم المستخدم: ${t.username}`,`كلمة المرور: ${t.password}`,t.host?`رابط السيرفر: ${t.host}`:'',m3u?`رابط M3U: ${m3u}`:'','',feat,'',
+    dur?`مدة التجربة: ${dur}${until?` (تنتهي الساعة ${until})`:''}`:'',`اسم المستخدم: ${t.username}`,`كلمة المرور: ${t.password}`,t.host?`رابط السيرفر: ${t.host}`:'',m3u?`رابط M3U: ${m3u}`:'','',inst,'',feat,'',
     'يسعدنا سماع رأيك بعد التجربة، وفي حال رغبتك بالاشتراك يتم التفعيل على نفس الجهاز خلال دقائق.','',supportBlock()]);
   return tidyMsg([`هلا ${t.name||'والله'} 👋`,`هذي تجربتك المجانية على ${sn} 🎉`,dur?`⏱️ مدة التجربة: ${dur}${until?` (لين الساعة ${until})`:''}`:'','',
-    `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'',m3u?`📺 رابط M3U: ${m3u}`:'','',feat,'',
+    `👤 اسم المستخدم: ${t.username}`,`🔑 كلمة المرور: ${t.password}`,t.host?`🌐 الرابط: ${t.host}`:'',m3u?`📺 رابط M3U: ${m3u}`:'','',inst,'',feat,'',
     'جرّب وقول لنا رأيك، ولو عجبتك نفعّل لك الاشتراك على نفس الجهاز خلال دقائق 🤍','',supportBlock()]);
 }
 /* تبويب التجارب: الأسلوب فوق، بعدها التجربة، بعدها المميزات */
@@ -2110,14 +2125,15 @@ function renderTrialTab(){
   renderTrials();renderFeatures();
 }
 let ftSrv=null,ftEdit=false,ftDraft=null,ftBusy=false;
-function ftRead(){if(!ftEdit||!$('#ft_feats'))return;ftDraft.features=$('#ft_feats').value;ftDraft.more=$('#ft_more').value;}
+function ftRead(){if(!ftEdit||!$('#ft_feats'))return;ftDraft.features=$('#ft_feats').value;ftDraft.more=$('#ft_more').value;ftDraft.inst=$('#ft_inst').value;}
 function renderFeatures(){
   const box=$('#ftBox');if(!box)return;
   const l=getServers();if(!l.some(s=>s.id===ftSrv))ftSrv=(l.find(s=>panels.some(p=>p.id===s.id))||l[0]).id;
-  const s=serverOf(ftSrv),sugg=!(Array.isArray(s.features)&&s.features.length),msg=featuresMsg(ftSrv);
+  const s=serverOf(ftSrv),sugg=!(Array.isArray(s.features)&&s.features.length),msg=featuresMsg(ftSrv),inst=srvInstall(s);
   const edit=ftEdit&&ftDraft?`<div class="form">
       <div class="field"><label for="ft_feats">المميزات (كل ميزة في سطر)</label><textarea class="msg" id="ft_feats" dir="auto" style="min-height:150px">${esc(ftDraft.features)}</textarea></div>
       <div class="field"><label>يشتغل على</label><div class="chips wrap">${DEVICES.map(d=>`<button class="chip" type="button" data-act="ftDev" data-v="${d.id}" aria-pressed="${ftDraft.devices.includes(d.id)}">${d.emo} ${d.label}</button>`).join('')}</div></div>
+      <div class="field"><label for="ft_inst">📥 طريقة تحميل التطبيق (تنرسل زي ما هي)</label><textarea class="msg" id="ft_inst" dir="auto" style="min-height:170px" placeholder="مثلاً: حمّل تطبيق Downloader واكتب الكود …، وللآيفون ثبّت تطبيق …">${esc(ftDraft.inst)}</textarea></div>
       <div class="field"><label for="ft_more">أجهزة أو تطبيقات ثانية (افصل بينها بفاصلة)</label><input id="ft_more" value="${esc(ftDraft.more)}" placeholder="مثلاً: تطبيق IBO، تطبيق Smarters"></div>
       <div class="msg-acts"><button class="btn primary" type="button" data-act="ftSave" ${ftBusy?'disabled':''}>${ftBusy?'جاري الحفظ…':'💾 احفظ مميزات '+esc(s.name)}</button><button class="btn ghost" type="button" data-act="ftCancel">إلغاء</button></div></div>`:'';
   box.innerHTML=`<div class="pcard"><div class="pcard-head"><div><h3>⭐ مميزات الاشتراك</h3><span class="hint">لكل سيرفر مميزاته والأجهزة اللي يشتغل عليها. انسخها وأرسلها لأي أحد يسأل، أو خلها تنضاف لرسالة التجربة.</span></div>
@@ -2128,14 +2144,19 @@ function renderFeatures(){
     <label class="switch" for="ft_price"><span>💰 ضمّن الأسعار في الرسالة</span><input type="checkbox" id="ft_price" ${ftPrice?'checked':''}></label>
     <div class="preview">${esc(msg)}</div>
     <div class="msg-acts"><button class="btn" type="button" data-act="copy" data-v="${esc(msg)}">📋 انسخ الرسالة</button>
-      <a class="btn wa" href="${esc('https://wa.me/?text='+encodeURIComponent(msg))}" target="_blank" rel="noopener">💬 أرسلها في واتساب</a></div></div>`;
+      <a class="btn wa" href="${esc('https://wa.me/?text='+encodeURIComponent(msg))}" target="_blank" rel="noopener">💬 أرسلها في واتساب</a></div></div>
+    <div class="pcard"><div class="pcard-head"><div><h3>📥 طريقة تحميل التطبيق · ${esc(s.name)}</h3><span class="hint">تنضاف لرسالة التجربة لو مفعّل خيارها، أو أرسلها لحالها.</span></div></div>
+    ${inst?`<div class="preview">${esc(inst)}</div>
+    <div class="msg-acts"><button class="btn" type="button" data-act="copy" data-v="${esc(inst)}">📋 انسخ الطريقة</button>
+      <a class="btn wa" href="${esc('https://wa.me/?text='+encodeURIComponent(inst))}" target="_blank" rel="noopener">💬 أرسلها في واتساب</a></div>`
+    :`<div class="status-line warn">ما فيه طريقة تحميل لـ ${esc(s.name)} للحين.${canDelete?' اضغط ✏️ عدّل فوق واكتبها (التطبيق، كود Downloader، رابط الآيفون).':''}</div>`}</div>`;
 }
-function ftStartEdit(){const s=serverOf(ftSrv);ftDraft={features:srvFeatures(s).join('\n'),devices:Array.isArray(s.devices)?[...s.devices]:[...DEV_DEFAULT],more:s.devicesMore||''};ftEdit=true;renderFeatures();$('#ft_feats')?.focus();}
+function ftStartEdit(){const s=serverOf(ftSrv);ftDraft={features:srvFeatures(s).join('\n'),devices:Array.isArray(s.devices)?[...s.devices]:[...DEV_DEFAULT],more:s.devicesMore||'',inst:srvInstall(s)};ftEdit=true;renderFeatures();$('#ft_feats')?.focus();}
 async function ftSave(){
   if(!db||!canDelete||ftBusy)return;ftRead();
   const feats=ftDraft.features.split('\n').map(x=>x.replace(/^[\s•\-–*·✅⚡✔️▫️]+/u,'').trim()).filter(Boolean).map(x=>x.slice(0,120)).slice(0,30);
   if(!feats.length){toast('اكتب ميزة وحدة على الأقل');return}
-  const servers=getServers().map(x=>x.id===ftSrv?{...x,features:feats,devices:ftDraft.devices.filter(id=>DEVICES.some(d=>d.id===id)),devicesMore:ftDraft.more.trim().slice(0,200)}:x);
+  const servers=getServers().map(x=>x.id===ftSrv?{...x,features:feats,devices:ftDraft.devices.filter(id=>DEVICES.some(d=>d.id===id)),devicesMore:ftDraft.more.trim().slice(0,200),install:ftDraft.inst.trim().slice(0,3000)}:x);
   ftBusy=true;renderFeatures();
   try{const next={...settings,servers};await db.saveSettings(next);settings=next;ftEdit=false;ftDraft=null;toast(`انحفظت مميزات ${serverName(ftSrv)} ✅`);}
   catch(ex){toast('ما انحفظت: '+errText(ex,ex.message||''));}
@@ -2163,12 +2184,13 @@ function renderTrials(){
         <div class="field"><label for="tr_name">الاسم (اختياري)</label><input id="tr_name" placeholder="مثلاً: أبو فهد"></div>
         <div class="field"><label for="tr_phone">الجوال (اختياري)</label><input id="tr_phone" class="ltr" inputmode="tel" placeholder="05xxxxxxxx"></div></div>
       <label class="switch" for="tr_m3u"><span>📺 ضمّن رابط M3U في الرسالة <span class="hint">(للي يستخدم تطبيقات تطلب رابط القائمة كامل، زي IBO وغيره)</span></span><input type="checkbox" id="tr_m3u"></label>
+      <label class="switch" for="tr_inst"><span>📥 ضمّن طريقة تحميل التطبيق في الرسالة</span><input type="checkbox" id="tr_inst"></label>
       <label class="switch" for="tr_feat"><span>⭐ ضمّن مميزات السيرفر والأجهزة في الرسالة</span><input type="checkbox" id="tr_feat"></label>
       <div class="msg-acts"><button class="btn primary" type="button" data-act="trCreate" id="tr_btn">🧪 سوّ التجربة (مجانية)</button></div>
       <div id="tr_res" class="form"></div>
       <div id="tr_stats"></div>
       <details class="more"><summary>التجارب السابقة</summary><div id="tr_list" class="form"></div></details></div>`;
-    $('#tr_m3u').checked=trM3u;$('#tr_feat').checked=trFeat;
+    $('#tr_m3u').checked=trM3u;$('#tr_feat').checked=trFeat;$('#tr_inst').checked=trInst;
     $('#tr_srv').innerHTML=tps.map(s=>`<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
     trFillPkgs();
   }
