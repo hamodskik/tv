@@ -602,7 +602,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.28.3 (حفظ الإعدادات بدون ما يمسح شي)';
+const APP_VERSION='1.28.4 (رسالة التفعيل: نوع الجهاز و MAC)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -686,7 +686,7 @@ const TPLS=[
 ];
 const TONES=[{id:'friendly',label:'ودّي'},{id:'formal',label:'رسمي'},{id:'hype',label:'حماسي 🔥'},{id:'short',label:'مختصر'}];
 const toneLabel=id=>(TONES.find(t=>t.id===id)||TONES[0]).label;
-const VARS=[['{الاسم}','الاسم'],['{الجهاز}','MAC'],['{الانتهاء}','تاريخ الانتهاء'],['{المتبقي}','الأيام الباقية'],['{متى}','اليوم/بكرة'],['{الباقة}','المدة'],['{المتجر}','اسم المتجر'],['{السيرفر}','السيرفر'],['{رابط_الدفع}','رابط الدفع'],['{التطبيق}','التطبيق'],['{بيانات_الدخول}','بيانات الدخول'],['{أرقام_الدعم}','أرقام الدعم']];
+const VARS=[['{الاسم}','الاسم'],['{نوع_الجهاز}','نوع الجهاز'],['{الماك}','MAC'],['{الجهاز}','MAC أو الجهاز'],['{الانتهاء}','تاريخ الانتهاء'],['{المتبقي}','الأيام الباقية'],['{متى}','اليوم/بكرة'],['{الباقة}','المدة'],['{المتجر}','اسم المتجر'],['{السيرفر}','السيرفر'],['{رابط_الدفع}','رابط الدفع'],['{التطبيق}','التطبيق'],['{بيانات_الدخول}','بيانات الدخول'],['{أرقام_الدعم}','أرقام الدعم']];
 const DEFAULT_TPLS={
 activate:{
 formal:`✨ *أهلاً بك في {المتجر} ({السيرفر})* ✨
@@ -694,7 +694,8 @@ formal:`✨ *أهلاً بك في {المتجر} ({السيرفر})* ✨
 
 *السيرفر:* {السيرفر}
 *المدة:* {الباقة}
-*الجهاز:* {الجهاز}
+*الجهاز:* {نوع_الجهاز}
+*MAC:* {الماك}
 {بيانات_الدخول}
 *ينتهي في:* {الانتهاء}
 *الحالة:* مكتمل عن بُعد ✅
@@ -707,7 +708,8 @@ friendly:`أهلاً {الاسم} 👋
 
 📡 السيرفر: {السيرفر}
 ⏳ المدة: {الباقة}
-🔢 الجهاز: {الجهاز}
+📺 الجهاز: {نوع_الجهاز}
+🔢 MAC: {الماك}
 {بيانات_الدخول}
 📅 ينتهي في: {الانتهاء}
 
@@ -719,7 +721,8 @@ hype:`🔥🔥 *مبروك {الاسم}!* 🔥🔥
 
 📡 السيرفر: *{السيرفر}*
 🏆 المدة: *{الباقة}*
-📺 الجهاز: {الجهاز}
+📺 الجهاز: {نوع_الجهاز}
+🔢 MAC: {الماك}
 {بيانات_الدخول}
 ⏳ لين: {الانتهاء}
 
@@ -729,7 +732,8 @@ hype:`🔥🔥 *مبروك {الاسم}!* 🔥🔥
 {أرقام_الدعم}`,
 short:`✅ تم تفعيل اشتراكك يا {الاسم}
 السيرفر: {السيرفر} · المدة: {الباقة}
-الجهاز: {الجهاز}
+الجهاز: {نوع_الجهاز}
+MAC: {الماك}
 {بيانات_الدخول}
 ينتهي: {الانتهاء}
 سكّر {التطبيق} وافتحه 👍
@@ -920,9 +924,9 @@ function fillTpl(src,c){
   const s=settings,d=daysLeft(c);
   const srv=serverOf(c.serverId),sup=supportBlock();
   const login=isIbo(c)?'':[srv.url&&c.lineUser?`🌐 السيرفر: ${srv.url}`:'',c.lineUser?`👤 Username: ${c.lineUser}`:'',c.linePass?`🔑 Password: ${c.linePass}`:''].filter(Boolean).join('\n');
-  const map={'{الاسم}':c.name||'','{الجهاز}':c.mac||screenLabel(c.screen),'{التطبيق}':appLabel(c.app),'{بيانات_الدخول}':login,'{الانتهاء}':nice(c.endDate),'{المتبقي}':daysWord(Math.max(d,0)),
+  const map={'{الاسم}':c.name||'','{الجهاز}':c.mac||screenLabel(c.screen),'{نوع_الجهاز}':screenLabel(c.screen),'{الماك}':c.mac||'','{التطبيق}':appLabel(c.app),'{بيانات_الدخول}':login,'{الانتهاء}':nice(c.endDate),'{المتبقي}':daysWord(Math.max(d,0)),
     '{متى}':d<=0?'اليوم':'بكرة','{الباقة}':pkgLabel(c.pkg),'{المتجر}':s.store||'','{السيرفر}':srv.name||'','{أرقام_الدعم}':sup,'{رابط_الدفع}':s.payLink||''};
-  return src.split('\n').filter(l=>!(l.includes('{رابط_الدفع}')&&!s.payLink)&&!(l.includes('{بيانات_الدخول}')&&!login)&&!(l.includes('{أرقام_الدعم}')&&!sup)).join('\n')
+  return src.split('\n').filter(l=>!(l.includes('{رابط_الدفع}')&&!s.payLink)&&!(l.includes('{بيانات_الدخول}')&&!login)&&!(l.includes('{أرقام_الدعم}')&&!sup)&&!(l.includes('{الماك}')&&!c.mac)).join('\n')
     .replace(/\{[^{}\n]+\}/g,m=>Object.prototype.hasOwnProperty.call(map,m)?map[m]:m).replace(/تطبيق(\s+\*?)تطبيق /g,'تطبيق$1').trim();
 }
 function tpl(id,c,tone,vi){const v=variants(id,tone||defaultTone());return v.length?fillTpl(v[(vi||0)%v.length],c):'';}
