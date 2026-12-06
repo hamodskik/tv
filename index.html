@@ -602,7 +602,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toLatin=s=>String(s??'').replace(/[٠-٩]/g,d=>d.charCodeAt(0)-1632).replace(/[۰-۹]/g,d=>d.charCodeAt(0)-1776);
 
-const APP_VERSION='1.28.2 (رسالة التفعيل: السيرفر والمدة)';
+const APP_VERSION='1.28.3 (حفظ الإعدادات بدون ما يمسح شي)';
 /* ---------- packages & settings ---------- */
 const PKGS=[
   {id:'trial',label:'تجربة 24 ساعة',days:1},
@@ -1618,7 +1618,7 @@ $('#setForm').addEventListener('submit',async e=>{
     servers:setSrv,defaultServer:def.id,supportNumbers:setSup.filter(n=>n.phone),apps:setApps.filter(a=>a.label),appsArchive:[...(settings.appsArchive||[]),...getApps().filter(x=>!setApps.some(y=>y.id===x.id))].filter((x,i,arr)=>arr.findIndex(y=>y.id===x.id)===i),
     cc:toLatin($('#s_cc').value).replace(/\D/g,'')||'966',currency:$('#s_cur').value.trim(),screenFee:Number(toLatin($('#s_fee').value).replace(/[^\d.]/g,''))||0,prices,tone:$('#s_tone').value||'friendly',sendOnly:$('#s_sendonly').checked};
   $('#btnSetSave').disabled=true;
-  try{await db.saveSettings(next);settings={...DEFAULTS,...next};closeAll();renderAll();toast('تم حفظ الإعدادات');syncResolved();}
+  try{settings=await db.saveSettings(next);closeAll();renderAll();toast('تم حفظ الإعدادات');syncResolved();}
   catch(ex){$('#setErr').textContent='ما قدرنا نحفظ، جرّب مرة ثانية';$('#setErr').hidden=false}
   finally{$('#btnSetSave').disabled=false}
 });
@@ -1679,7 +1679,7 @@ async function restoreTemplates(pairs){
   if(!db||!canDelete)return;
   let templates={};
   if(pairs){templates=JSON.parse(JSON.stringify(settings.templates||{}));for(const [id,tn] of pairs){if(templates[id]){delete templates[id][tn];if(!Object.keys(templates[id]).length)delete templates[id];}}}
-  try{const next={...settings,templates};await db.saveSettings(next);settings=next;lastDetailSig='';
+  try{const next={...settings,templates};settings=await db.saveSettings(next);lastDetailSig='';
     if(!$('#sheetConfirm').hidden){if(openId){show('sheetDetail')}else closeAll();}
     if(openId)renderDetail(true);syncResolved();toast(pairs?'رجع القالب الافتراضي ✓':'رجعت كل القوالب الافتراضية ✓');}
   catch(e){toast('ما قدرنا نستعيد القوالب، جرّب مرة ثانية')}
@@ -1727,7 +1727,7 @@ $('#te_save').addEventListener('click',async()=>{
     if(!Object.keys(templates[id]).length)delete templates[id];
   }
   const btn=$('#te_save');btn.disabled=true;
-  try{const next={...settings,templates};await db.saveSettings(next);settings=next;teDrafts={};teRender();lastDetailSig='';toast('تم حفظ القوالب');syncResolved();}
+  try{const next={...settings,templates};settings=await db.saveSettings(next);teDrafts={};teRender();lastDetailSig='';toast('تم حفظ القوالب');syncResolved();}
   catch(ex){const e=$('#te_err');e.textContent='ما قدرنا نحفظ: '+errText(ex,'جرّب مرة ثانية');e.hidden=false}
   finally{btn.disabled=false}
 });
@@ -1748,7 +1748,7 @@ async function syncResolved(){
   if(!db||!canDelete||syncing)return;
   const res=resolvedTemplates();const url=location.origin+location.pathname;
   if(JSON.stringify(settings.resolvedTemplates||{})===JSON.stringify(res)&&settings.dashboardUrl===url)return;
-  syncing=true;try{const next={...settings,resolvedTemplates:res,dashboardUrl:url};await db.saveSettings(next);settings=next;}catch(e){}finally{syncing=false}
+  syncing=true;try{const next={...settings,resolvedTemplates:res,dashboardUrl:url};settings=await db.saveSettings(next);}catch(e){}finally{syncing=false}
 }
 
 /* ---------- outbox (automatic messages) ---------- */
@@ -1994,7 +1994,7 @@ function renderRef(){
 }
 async function saveRewardDays(){
   const n=Math.max(0,Math.min(365,Number(toLatin($('#rw_days').value).replace(/\D/g,''))||0));
-  try{const next={...settings,rewardDays:n};await db.saveSettings(next);settings=next;renderRef();toast('تم الحفظ');}catch(e){toast('ما قدرنا نحفظ')}
+  try{const next={...settings,rewardDays:n};settings=await db.saveSettings(next);renderRef();toast('تم الحفظ');}catch(e){toast('ما قدرنا نحفظ')}
 }
 async function giveReward(id,days,refs){
   const c=customers.find(x=>x.id===id);if(!c||!days)return;
@@ -2332,7 +2332,7 @@ async function ftSave(){
   const servers=getServers().map(x=>x.id===ftSrv?{...x,features:feats,devices:ftDraft.devices.filter(id=>DEVICES.some(d=>d.id===id)),devicesMore:ftDraft.more.trim().slice(0,200),install:ftDraft.inst.trim().slice(0,3000),
     nameEn:ftDraft.nameEn.trim().slice(0,60),featuresEn:featsEn,installEn:ftDraft.instEn.trim().slice(0,3000)}:x);
   ftBusy=true;renderFeatures();
-  try{const next={...settings,servers};await db.saveSettings(next);settings=next;ftEdit=false;ftDraft=null;toast(`انحفظت مميزات ${serverName(ftSrv)} ✅`);}
+  try{const next={...settings,servers};settings=await db.saveSettings(next);ftEdit=false;ftDraft=null;toast(`انحفظت مميزات ${serverName(ftSrv)} ✅`);}
   catch(ex){toast('ما انحفظت: '+errText(ex,ex.message||''));}
   finally{ftBusy=false;renderFeatures();renderTrials();renderManualOut();}
 }
@@ -3124,7 +3124,7 @@ async function campTplSave(){
   const name=$('#cp_tname').value.trim();if(!name){toast('اكتب اسم للنموذج');$('#cp_tname').focus();return}
   const t={id:'t'+Date.now().toString(36),name:name.slice(0,60),server:campSrv(),goal:cp.goal,style:cp.style,text:campText(),offer:cp.offer,deadline:cp.deadline,of:{...cp.of},dl:cp.dl,noname:cp.noname,mix:!!cp.mix,rotate:campRot()};
   const l=(settings.campTemplates||[]).filter(x=>x.name!==t.name);
-  try{const next={...settings,campTemplates:[...l,t].slice(-40)};await db.saveSettings(next);settings=next;$('#cp_tname').value='';renderCampTpls();toast('انحفظ النموذج ✅');}
+  try{const next={...settings,campTemplates:[...l,t].slice(-40)};settings=await db.saveSettings(next);$('#cp_tname').value='';renderCampTpls();toast('انحفظ النموذج ✅');}
   catch(ex){toast('ما انحفظ النموذج: '+errText(ex,ex.message||''));}
 }
 function campTplApply(id){
@@ -3135,7 +3135,7 @@ function campTplApply(id){
 function campTplDel(id){
   const t=(settings.campTemplates||[]).find(x=>x.id===id);if(!t)return;
   askConfirm(`بنحذف النموذج "${t.name}".`,'نعم، احذفه',async()=>{closeAll();setTab('camp');
-    try{const next={...settings,campTemplates:(settings.campTemplates||[]).filter(x=>x.id!==id)};await db.saveSettings(next);settings=next;renderCampTpls();toast('انحذف النموذج');}
+    try{const next={...settings,campTemplates:(settings.campTemplates||[]).filter(x=>x.id!==id)};settings=await db.saveSettings(next);renderCampTpls();toast('انحذف النموذج');}
     catch(ex){toast('ما انحذف: '+errText(ex,ex.message||''));}});
 }
 
@@ -3259,7 +3259,7 @@ const must=({data,error})=>{if(error)throw error;return data;};
 // Supabase يرجّع 1000 صف كحد أقصى في الطلب الواحد، فنسحب على دفعات لين نخلص
 async function fetchAll(build,page=1000){const out=[];for(let from=0;from<200000;from+=page){const {data,error}=await build().range(from,from+page-1);if(error)throw error;out.push(...(data||[]));if(!data||data.length<page)break;}return out;}
 const mustRows=res=>{const d=must(res);if(Array.isArray(d)&&!d.length)throw new Error('permission denied');return d;};
-let loading=false,channel=null;
+let loading=false,channel=null,settingsBase=null;
 const store={
   async load(manual){
     if(loading)return;loading=true;if(manual)toast('جاري التحديث…');
@@ -3268,6 +3268,7 @@ const store={
       customers=rows.map(fromRow);
       const st=must(await sb.from('settings').select('data').eq('id',1).maybeSingle());
       if(st?.data)settings={...DEFAULTS,...st.data,prices:{...DEFAULTS.prices,...(st.data.prices||{})}};
+      settingsBase=JSON.parse(JSON.stringify(settings));
       loaded=true;window.__dbErr=null;await Promise.all([loadOutbox(),loadPanel()]);renderAll();if(manual)toast('تم التحديث');syncResolved();
     }catch(ex){window.__dbErr=errText(ex,'ما قدرنا نجيب البيانات، جرّب "تحديث"');loaded=true;renderAll();}
     finally{loading=false}
@@ -3289,7 +3290,19 @@ const store={
     if(!customers.some(x=>x.id===c.id))customers=[...customers,c];renderAll();return c.id;
   },
   async remove(id){mustRows(await sb.from('customers').delete().eq('id',id).select('id'));customers=customers.filter(c=>c.id!==id);renderAll();},
-  async saveSettings(s){mustRows(await sb.from('settings').upsert({id:1,data:s}).select('id'));}
+  // ما نكتب فوق الإعدادات كلها: نجيب آخر نسخة من القاعدة ونطبّق عليها بس الحقول اللي تغيّرت في هالصفحة
+  // (عشان صفحة قديمة مفتوحة في جهاز ثاني ما تمسح أرقام الدعم أو سيرفر انضاف بعدها)
+  async saveSettings(s){
+    const cur=must(await sb.from('settings').select('data').eq('id',1).maybeSingle())?.data||{};
+    const base=settingsBase||{},out={...cur};
+    for(const k of new Set([...Object.keys(s),...Object.keys(base)])){
+      if(JSON.stringify(s[k])===JSON.stringify(base[k]))continue;
+      if(s[k]===undefined)delete out[k];else out[k]=s[k];
+    }
+    mustRows(await sb.from('settings').upsert({id:1,data:out}).select('id'));
+    const merged={...DEFAULTS,...out,prices:{...DEFAULTS.prices,...(out.prices||{})}};
+    settingsBase=JSON.parse(JSON.stringify(merged));return merged;
+  }
 };
 function subscribe(){
   if(channel)return;
